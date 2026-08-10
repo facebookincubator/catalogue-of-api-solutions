@@ -51,7 +51,7 @@ catalogue and checking the status and error handling of uploads.
 | `FETCHED` | all videos for the item downloaded OK |
 | `PARTIAL_FETCH` | item had multiple videos; only some downloaded |
 | `OUTDATED` | URL changed since last fetch; needs re-fetch |
-| `NO_STATUS` (cat-tool: `not_fetched`) | URL present but not yet downloaded — Meta fetches **reactively** when needed for delivery, so this is often expected right after upload |
+| `NO_STATUS` | URL present but not yet downloaded — Meta fetches **reactively** when needed for delivery, so this is often expected right after upload |
 | `FETCH_FAILED` | fetch attempt failed |
-| `NO_URLS` | no video URLs on the item |
-> *Caveats (flag):* `video_fetch_status` reflects whether a **download was triggered**, not whether the advertiser supplied a video — don't use it as a "has video" filter. Reading URLs back: a `videos` read field was added in **Marketing API v23.0**; older `videos_metadata` returns only a video **ID**. The exact/canonical enum spelling was not verified against source IDL.
+| `DIRECT_UPLOAD` | video was directly uploaded |
+> *Caveats:* `video_fetch_status` reflects whether a **download was triggered**, not whether the advertiser supplied a video — don't use it as a "has video" filter. Reading URLs back: a `videos` read field was added in **Marketing API v23.0**; older `videos_metadata` returns only a video **ID**.

@@ -37,8 +37,6 @@ across businesses.
 
 ---
 
-> **🔎 PROPOSED ENHANCEMENT — FOR REVIEW (added 2026-06-24, not yet merged).** Additive only — nothing above was changed. Reference: [Split testing guide](https://developers.facebook.com/documentation/ads-commerce/marketing-api/guides/split-testing). The public URL was network-blocked, so this was grounded in the internal MAPI creative-testing launch dev-docs doc + shipped diffs — **confidence flags included**. Fold into the `SPLIT_TEST_V2` note as you see fit, then delete this banner.
-
 ### Additional Context: Creative testing — split testing steps
 
 A **creative test** is a `SPLIT_TEST_V2` ad study created with a `creative_test_config`; it pins **one ad (creative variant) per cell** and reports per-ad.
@@ -49,6 +47,6 @@ A **creative test** is a `SPLIT_TEST_V2` ad study created with a `creative_test_
    - `cells` — **2–5** cells, each `{"name":...,"treatment_percentage":N,"ads":["<AD_ID>"]}`; one ad per cell, and `treatment_percentage` must **sum to 100**.
    - `creative_test_config` — opts into creative testing and sets the budget: `{"daily_budget":1000}` **or** `{"lifetime_budget_percentage":10}`. Presence of this field is what marks it a creative test — you do **not** pass `test_variable=CREATIVE` in this flow.
    - *Example cells:* `[{"name":"group a","treatment_percentage":50,"ads":["689...34"]},{"name":"group b","treatment_percentage":50,"ads":["689...77"]}]`
-3. **Read results** — `GET <AD_STUDY_ID>/cells` → `GET <CELL_ID>?fields=ad_ids` → Insights API per ad (so demographic/breakdown info **is** available, unlike legacy API split tests). Winner: `GET <AD_STUDY_ID>?fields=split_test_winner` returns `winner_ad_object_id`, `high_performer_ids`, `confidences` (Bayesian; multicell creative tests use `high_performer_ids`).
+2. **Read results** — `GET <AD_STUDY_ID>/cells` → `GET <CELL_ID>?fields=ad_ids` → Insights API per ad (so demographic/breakdown info **is** available, unlike legacy API split tests).
 
 > *Note:* this is distinct from a classic `SPLIT_TEST` (v1) study, which uses `adsets:[...]`/`campaigns:[...]` cells and has no built-in reporting.

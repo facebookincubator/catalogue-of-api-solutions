@@ -20,7 +20,7 @@ Ads API and are AI-driven by Meta.
    - *Detail:* request `fields=eligibility_errors,owner_id,permalink,id,has_permission_for_partnership_ad`. Returns `recommended_campaign_objectives` per media (e.g. `OUTCOME_ENGAGEMENT`, `OUTCOME_TRAFFIC`, `OUTCOME_SALES`). Caveats: ~3-day lag for recommendations; only content from the last 60 days; only posts with an explicit paid-partnership label.
    - *Detail:* it is expected that the `<INSTAGRAM_ID>` being used for this step will be the advertiser's Instagram account ID.
    - *Detail:* the `has_permission_for_partnership_ad` is a crucial field as it returns `true`/`false` if permissions for the creator's content are available for the advertiser to boost into a partnership ad.
-   - *Deprecation:* `branded_content_advertisable_medias` is being replaced by the **Partnership Ads Advertisable Content API** (`<BUSINESS_ID>/partnership-ads-advertisable-content`, with `is_recommended`/`sort_by=RECOMMENDED`) and will be **removed Dec 1, 2026** — plan migration.
+   - *Deprecation:* `branded_content_advertisable_medias` will be **removed Dec 1, 2026** — check the [Partnership Ads documentation](https://developers.facebook.com/documentation/ads-commerce/marketing-api/ad-creative/partnership-ads/ads-creation/boost-existing-post) for the current migration path before building on it.
 2. Recommended: retrieve the `eligibility_errors` and `has_permission_for_partnership_ad` fields.
 3. Once fetched, the Ads API can be used to create the adcreative (creative):
    - *Option 1:* create an adcreative (or creative) via source media ID: `act_<AD_ACCOUNT_ID>/adcreatives?source_instagram_media_id=<MEDIA_ID>`.

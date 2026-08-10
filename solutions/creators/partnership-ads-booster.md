@@ -16,9 +16,9 @@ partnership ads.
 **How to use (API specification):**
 1. Determine if post-level or account-level permissioning is required for your business context.
    - *Note:* these two options may also be enabled via the Facebook/Instagram app, or via Meta Business Suite.
-   - *Detail:* post-level signal is per-media `has_permission_for_partnership_ad`; account-level/allowlist is `only_fetch_allowlisted=true` + `media_relationship` (`OWNED` vs `IS_TAGGED`). The new API surfaces `partnership_info[].permission_status`/`permission_type` and `ad_eligibility` (`AD_READY`/`INELIGIBLE`/…).
+   - *Detail:* post-level signal is per-media `has_permission_for_partnership_ad`; account-level/allowlist is `only_fetch_allowlisted=true` + `media_relationship` (`OWNED` vs `IS_TAGGED`).
 2. Once determined, the Partnership Ads API can be used to fetch the branded content media: `<INSTAGRAM_ID>/branded_content_advertisable_medias?fields=…`.
-   - *Deprecation:* migrate to `<BUSINESS_ID>/partnership-ads-advertisable-content` before Dec 1, 2026 (adds filters `content_types`, `ad_eligibilities`, `organic_insights{…}`, `sort_by`).
+   - *Deprecation:* `branded_content_advertisable_medias` will be **removed Dec 1, 2026** — check the [Partnership Ads documentation](https://developers.facebook.com/documentation/ads-commerce/marketing-api/ad-creative/partnership-ads/ads-creation/boost-existing-post) for the current migration path before building on it.
 3. Once fetched, the Ads API can be used to:
    - *Option 1:* create an adcreative (or creative) via source media ID: `act_<AD_ACCOUNT_ID>/adcreatives?source_instagram_media_id=<MEDIA_ID>`.
    - *Option 2:* create ad adcreative (or creative) via ad code: `act_<AD_ACCOUNT_ID>/adcreatives?instagram_boost_post_access_token=<AD_CODE>`.
@@ -30,6 +30,6 @@ partnership ads.
 **Build specification:**
 1. Research your organisation's ways of working for creator marketing. Key differentials: different/siloed teams, brand safety guidelines for selecting creators, SaaS solutions.
 2. Create a system which checks the end-to-end permissions required for boosting creator content.
-   - *Detail:* gate boosting on `has_permission_for_partnership_ad == true` and empty `eligibility_errors`; with the new API key on `ad_eligibility == AD_READY` and `partnership_info[].permission_status`.
+   - *Detail:* gate boosting on `has_permission_for_partnership_ad == true` and empty `eligibility_errors`.
 3. Create a system to boost creator content into partnership ads.
    - *Detail:* choose `ad_format` (1/2/3) per identity strategy; handle the IG-video-to-FB upload error via the `advideos` + `partnership_ad_ad_code` workaround.
