@@ -12,7 +12,7 @@ conjunction with Meta Marketing API to create a full end-to-end MMM solution.
 | --- | --- |
 | [Robyn](https://facebookexperimental.github.io/Robyn/) | Meta's open-source MMM code library. |
 | [Business Management API](https://developers.facebook.com/docs/business-management-apis/) | Extract ad account IDs within and across businesses. |
-| [Insights API](https://developers.facebook.com/docs/marketing-api/insights/marketing-mix-modeling/) | Extract data required for scaled MMM analysis. |
+| [Insights API](https://developers.facebook.com/documentation/ads-commerce/marketing-api/insights/marketing-mix-modeling) | Extract data required for scaled MMM analysis. |
 
 **How to use (API specification):**
 1. Using the Business Management API, extract all ad account IDs which belong to a business portfolio: `<BUSINESS_ID>/owned_ad_accounts` (and `client_ad_accounts`).

@@ -12,7 +12,7 @@ coverage, warnings/diagnostics, inconsistent/inaccurate product details.
 | API | What it does |
 | --- | --- |
 | [Business Management API](https://developers.facebook.com/docs/marketing-api/business-asset-management/guides/catalog/) | Extract catalogue IDs within and across businesses. |
-| [Catalogue API](https://developers.facebook.com/docs/marketing-api/catalog/overview) | Read and write catalogue metadata. |
+| [Catalogue API](https://developers.facebook.com/documentation/ads-commerce/catalog/overview) | Read and write catalogue metadata. |
 
 **How to use (API specification):**
 1. Using the Business Management API, extract all catalogue IDs within and across businesses: `<BUSINESS_ID>/owned_product_catalogs` (and `client_product_catalogs`).

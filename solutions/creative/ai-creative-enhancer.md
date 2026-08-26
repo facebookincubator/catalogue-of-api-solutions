@@ -10,11 +10,11 @@ returning ad creatives for client use.
 **APIs & developer docs:**
 | API | What it does |
 | --- | --- |
-| [Business Management API](https://developers.facebook.com/docs/marketing-api/business-asset-management/guides/catalog/) | Extract ad account IDs within and across businesses. |
-| [Advantage+ Creative API](https://developers.facebook.com/docs/marketing-api/creative/advantage-creative/get-started/) | Opt-in/opt-out of creative features, including AI features. |
-| [Ad Previews API](https://developers.facebook.com/docs/marketing-api/generatepreview/v22.0) | Preview creatives. |
-| [Ads API](https://developers.facebook.com/docs/marketing-api/reference/ad-account/) | Read and write changes to campaign structures. |
-| [Ads Performance Recommendations API](https://developers.facebook.com/docs/marketing-api/overview/performance-recommendations) | Read and write changes for optimal ads (ad / ad set / campaign level). |
+| [Business Management API](https://developers.facebook.com/docs/business-management-apis/business-asset-management/guides/ad-accounts) | Extract ad account IDs within and across businesses. |
+| [Advantage+ Creative API](https://developers.facebook.com/documentation/ads-commerce/marketing-api/creative/advantage-creative/get-started) | Opt-in/opt-out of creative features, including AI features. |
+| [Ad Previews API](https://developers.facebook.com/documentation/ads-commerce/marketing-api/generatepreview) | Preview creatives. |
+| [Ads API](https://developers.facebook.com/documentation/ads-commerce/marketing-api/reference/ad-account) | Read and write changes to campaign structures. |
+| [Ads Performance Recommendations API](https://developers.facebook.com/documentation/ads-commerce/marketing-api/overview/performance-recommendations) | Read and write changes for optimal ads (ad / ad set / campaign level). |
 
 **How to use (API specification):**
 1. Using the Business Management API, extract all ad account IDs within and across businesses: `<BUSINESS_ID>/owned_ad_accounts` (and `client_ad_accounts`).

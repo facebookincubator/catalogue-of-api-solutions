@@ -10,10 +10,10 @@ and the opportunity to benchmark trends.
 **APIs & developer docs:**
 | API | What it does |
 | --- | --- |
-| [Insights API](https://developers.facebook.com/docs/marketing-api/insights/) | Read campaign performance data. |
+| [Insights API](https://developers.facebook.com/documentation/ads-commerce/marketing-api/insights) | Read campaign performance data. |
 
 **How to use (API specification):**
-1. *Note:* the Insights API can function asynchronously and synchronously. It is recommended to use [asynchronous requests](https://developers.facebook.com/docs/marketing-api/insights/best-practices#asynchronous) for large jobs.
+1. *Note:* the Insights API can function asynchronously and synchronously. It is recommended to use [asynchronous requests](https://developers.facebook.com/documentation/ads-commerce/marketing-api/insights/best-practices#asynchronous) for large jobs.
 2. To make synchronous requests, send a GET request to the Insights API:
    - `act_<AD_ACCOUNT_ID>/insights?fields=spend`.
    - `act_<AD_ACCOUNT_ID>/insights?fields=spend&breakdowns=platform`.

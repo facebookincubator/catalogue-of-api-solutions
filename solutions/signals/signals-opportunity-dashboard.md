@@ -10,10 +10,10 @@ to connect to Conversions API.
 **APIs & developer docs:**
 | API | What it does |
 | --- | --- |
-| [Business Management API](https://developers.facebook.com/docs/marketing-api/reference/business/adspixels/) | Read pixel IDs. |
-| [Ads Pixel Node](https://developers.facebook.com/docs/marketing-api/reference/ads-pixel/#fields) | Read various metrics and metadata from the pixel node. |
-| [Ads API](https://developers.facebook.com/docs/marketing-api/reference/ad-account/) | Read and write of apps to ad-account subscriptions. |
-| [Insights API](https://developers.facebook.com/docs/marketing-api/insights/marketing-mix-modeling/) | Extract campaign metrics. |
+| [Business Management API](https://developers.facebook.com/documentation/ads-commerce/marketing-api/reference/business/adspixels) | Read pixel IDs. |
+| [Ads Pixel Node](https://developers.facebook.com/documentation/ads-commerce/marketing-api/reference/ads-pixel#fields) | Read various metrics and metadata from the pixel node. |
+| [Ads API](https://developers.facebook.com/documentation/ads-commerce/marketing-api/reference/ad-account) | Read and write of apps to ad-account subscriptions. |
+| [Insights API](https://developers.facebook.com/documentation/ads-commerce/marketing-api/insights/marketing-mix-modeling) | Extract campaign metrics. |
 
 **How to use (API specification):**
 1. Extract the pixel IDs for a given business portfolio: `<BUSINESS_ID>/adspixels`.

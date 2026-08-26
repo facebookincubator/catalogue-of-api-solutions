@@ -12,13 +12,13 @@ platform/s.
 **APIs & developer docs:**
 | API | What it does |
 | --- | --- |
-| [Control Plane API](https://developers.facebook.com/docs/marketing-api/gateway-products/gateway-control-plane-api) | The Control Plane API enables the programmatic control of users, accounts and pixels with respect to a Gateway instance. |
+| [Control Plane API](https://developers.facebook.com/documentation/ads-commerce/gateway-products/gateway-control-plane-api) | The Control Plane API enables the programmatic control of users, accounts and pixels with respect to a Gateway instance. |
 
 **How to use (API specification):**
-1. Enable the [initial integration](https://developers.facebook.com/docs/marketing-api/gateway-products/gateway-control-plane-api#integration-guide) with the Control Plane API.
+1. Enable the [initial integration](https://developers.facebook.com/documentation/ads-commerce/gateway-products/gateway-control-plane-api#integration-guide) with the Control Plane API.
    - *Detail:* the Control Plane API is **GraphQL** against your Gateway instance domain (not REST Graph API). Account/user mutations POST to `https://{capig_domain}/hub/graphql/`; pixel mutations POST to `https://{capig_domain}/capig/graphql/`. Obtain a token from `POST https://{capig_domain}/clients/token` (`client_id`, `client_secret`, `grant_type=client_credentials`) — it **expires every 10 hours**.
    - *Detail:* two integration paths — *Partial* (no advertiser auth; create account + usage) and *Full* (advertiser auth; full API set). "Accounts" are called **tenants** (`tenantId`).
-2. Using the Control Plane API, manage [users](https://developers.facebook.com/docs/marketing-api/gateway-products/gateway-control-plane-api/user-management), [accounts](https://developers.facebook.com/docs/marketing-api/gateway-products/gateway-control-plane-api/account-management) and [pixels](https://developers.facebook.com/docs/marketing-api/gateway-products/gateway-control-plane-api/pixel-management).
+2. Using the Control Plane API, manage [users](https://developers.facebook.com/documentation/ads-commerce/gateway-products/gateway-control-plane-api/user-management), [accounts](https://developers.facebook.com/documentation/ads-commerce/gateway-products/gateway-control-plane-api/account-management) and [pixels](https://developers.facebook.com/documentation/ads-commerce/gateway-products/gateway-control-plane-api/pixel-management).
    - *Accounts (tenants):* `tenantMutations.createTenant` / `updateTenant` / `deleteTenant`; query `tenant(tenantId)` and `tenantUsage(tenantId)` (`totalActivePixels`, `totalEventsReceived`, …).
    - *Users at scale:* `userMutations.addUserWithRole({email, roleName})` (returns `invitationLink`), `changeRoleForUser`, `sendInvitation`.
    - *Pixels:* connect via `signalMutations.setupPixelSignalConfig({businessId, pixelId, accessToken, externalId})`; `deleteDataSource`; list via `tenantQueries.account.signalConfigs`; toggle receiving/publishing via `updateSignalConfigEventsStatus` / `updateSignalConfigCapiPublish`.

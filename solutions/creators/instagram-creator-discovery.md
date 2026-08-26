@@ -10,7 +10,7 @@ help brands find relevant creators for partnership ads.
 **APIs & developer docs:**
 | API | What it does |
 | --- | --- |
-| [Instagram Creator Marketplace API](https://developers.facebook.com/docs/instagram-platform/instagram-api-with-facebook-login/creator-marketplace) | Retrieve recommended creators for partnership ads. |
+| [Instagram Creator Marketplace API](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-facebook-login/creator-marketplace) | Retrieve recommended creators for partnership ads. |
 
 > **Prerequisites:** Facebook Login for Business determines access. When a brand's admin logs in,
 > Meta checks eligibility/onboarding; if not onboarded, the user is prompted to accept the terms of

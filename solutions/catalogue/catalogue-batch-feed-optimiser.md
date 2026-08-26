@@ -11,8 +11,8 @@ catalogue and checking the status and error handling of uploads.
 | API | What it does |
 | --- | --- |
 | [Business Management API](https://developers.facebook.com/docs/marketing-api/business-asset-management/guides/catalog/) | Extract catalogue IDs within and across businesses. |
-| [Catalogue Batch API](https://developers.facebook.com/docs/marketing-api/catalog-batch/) | Automated creation, update and deletion of product metadata. |
-| [Feed API](https://developers.facebook.com/docs/marketing-api/catalog/guides/feed-api/#error_report) | Automated uploading and error handling of product feed uploads. |
+| [Catalogue Batch API](https://developers.facebook.com/documentation/ads-commerce/catalog/guides/manage-catalog-items/catalog-batch-api) | Automated creation, update and deletion of product metadata. |
+| [Feed API](https://developers.facebook.com/documentation/ads-commerce/catalog/guides/feed-api#error_report) | Automated uploading and error handling of product feed uploads. |
 
 **How to use (API specification):**
 1. Using the Business Management API, extract all catalogue IDs within and across businesses: `<BUSINESS_ID>/owned_product_catalogs` (and `client_product_catalogs`).

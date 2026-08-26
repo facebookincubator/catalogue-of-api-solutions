@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.1] - 2026-08-26
+
+### Changed
+
+- Update 71 developer documentation URLs across 21 files, following the migration of Meta's developer documentation site from `/docs/` to the new `/documentation/` platform. Three of the updated links were previously dead. Link text and surrounding content are unchanged.
+- Point the **Business Management API** link in **AI Creative Enhancer** and **Reels Performant Creative Dashboard** at the [ad accounts asset-management guide](https://developers.facebook.com/docs/business-management-apis/business-asset-management/guides/ad-accounts); both solutions extract ad account IDs but linked the catalogue guide.
+
 ## [1.2.0] - 2026-08-24
 
 ### Changed
@@ -68,6 +75,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add `CONVENTIONS.md`, a shared conventions and domain primer covering the ads entity hierarchy, Graph API mechanics, units/ID/status gotchas, the access and auth model, rate limits and data freshness, asynchronous Insights API jobs, error handling with common error codes, and a glossary.
 - Establish shared build conventions across all solutions: Graph API base URL, the `act_` ad-account prefix rule, standard placeholder tokens, the owned/client portfolio enumeration scale pattern, and scheduled-job recommendations.
 
+[1.2.1]: https://github.com/facebookincubator/catalogue-of-api-solutions/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/facebookincubator/catalogue-of-api-solutions/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/facebookincubator/catalogue-of-api-solutions/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/facebookincubator/catalogue-of-api-solutions/releases/tag/v1.0.0

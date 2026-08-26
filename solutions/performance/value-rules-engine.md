@@ -10,8 +10,8 @@
 **APIs & developer docs:**
 | API | What it does |
 | --- | --- |
-| [Business Management API](https://developers.facebook.com/docs/marketing-api/reference/business/adspixels/) | Read ad account IDs. |
-| [Value Rules API](https://developers.facebook.com/docs/marketing-api/bidding/value-rules) | Deploy and edit Value Rules. |
+| [Business Management API](https://developers.facebook.com/documentation/ads-commerce/marketing-api/reference/business/adspixels) | Read ad account IDs. |
+| [Value Rules API](https://developers.facebook.com/documentation/ads-commerce/marketing-api/bidding/value-rules) | Deploy and edit Value Rules. |
 
 **How to use (API specification):**
 1. Extract all ad account IDs within and across businesses: `<BUSINESS_ID>/owned_ad_accounts` (and `client_ad_accounts`).

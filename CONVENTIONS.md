@@ -48,14 +48,14 @@ Organization
 - An **Ad Account** is the container for spend and for the campaign tree below it.
 - The **delivery tree** is always three levels: **Campaign** (objective, buying type) → **Ad Set**
   (budget, schedule, targeting, optimisation goal, placements) → **Ad** (pairs an ad set with an
-  **Ad Creative**). Full campaign structure is detailed in developer documentation [here](https://developers.facebook.com/docs/marketing-api/campaign-structure/).
-- Ad object status is detailed in developer documentation [here](https://developers.facebook.com/documentation/ads-commerce/marketing-api/best-practices/manage-your-ad-object-status-and-hierarchy/). Any calls to create ad objects should be placed in `PAUSED` status by default.
+  **Ad Creative**). Full campaign structure is detailed in developer documentation [here](https://developers.facebook.com/documentation/ads-commerce/marketing-api/overview).
+- Ad object status is detailed in developer documentation [here](https://developers.facebook.com/documentation/ads-commerce/marketing-api/best-practices/manage-your-ad-object-status). Any calls to create ad objects should be placed in `PAUSED` status by default.
 - **Pixel = Dataset.** Meta has renamed pixels to **datasets**; a pixel ID is a dataset ID. APIs
   and fields use both terms interchangeably (e.g. `<PIXEL_ID>/stats`, `dataset_quality?dataset_id=`).
 
 ### Graph API mechanics
 
-- **Versions** calls to Meta Marketing API are pinned to a specific API version (e.g. `v16.0`). The latest version is referenced in developer documentation [here](https://developers.facebook.com/docs/marketing-api/versioning/).
+- **Versions** calls to Meta Marketing API are pinned to a specific API version (e.g. `v16.0`). The latest version is referenced in developer documentation [here](https://developers.facebook.com/documentation/ads-commerce/marketing-api/overview/versioning).
 - **Nodes, edges, fields.** A **node** is an object with an ID (`<CAMPAIGN_ID>`). An **edge** is a
   connection from a node to a collection (`<CAMPAIGN_ID>/adsets`). **Fields** are the properties of
   a node (`<CAMPAIGN_ID>?fields=name,objective,status`).

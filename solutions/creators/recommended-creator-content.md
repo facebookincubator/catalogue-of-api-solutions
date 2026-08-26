@@ -13,9 +13,9 @@ content — across both Instagram and Facebook.
 **APIs & developer docs:**
 | API | What it does |
 | --- | --- |
-| [Partnership Ads API](https://developers.facebook.com/docs/instagram-platform/instagram-api-with-facebook-login/partnership-ads/) | Handles post-level permissioning, account-level permissioning and the partnership ads boosting process. |
+| [Partnership Ads API](https://developers.facebook.com/documentation/ads-commerce/marketing-api/ad-creative/partnership-ads/ads-creation/boost-existing-post) | Handles post-level permissioning, account-level permissioning and the partnership ads boosting process. |
 | [Partnership Ads Advertisable Content API](https://developers.facebook.com/documentation/ads-commerce/marketing-api/ad-creative/partnership-ads/content-discovery-api) | Discovers partnership content across Instagram and Facebook from one endpoint, with filtering, sorting, field expansion and organic insights. Exposes the same inventory advertisers browse visually in the [Partnership Ads Hub](https://business.facebook.com/partnership_ads_hub/). Replaces the legacy `branded_content_advertisable_medias` (Instagram) and `advertisable-posts` (Facebook) endpoints. |
-| [Ads API](https://developers.facebook.com/docs/marketing-api/reference/ad-account/) | Read and write changes to campaign structures. |
+| [Ads API](https://developers.facebook.com/documentation/ads-commerce/marketing-api/reference/ad-account) | Read and write changes to campaign structures. |
 
 **How to use (API specification):**
 1. Extract the recommended creator content across Instagram and Facebook from a single endpoint: `<BUSINESS_ID>/partnership-ads-advertisable-content?ig_user_id=<IG_USER_ID>&fb_page_id=<PAGE_ID>&is_recommended=true`.

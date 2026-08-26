@@ -13,8 +13,8 @@ and processing of reservation predictions. Generating reservation predictions at
 | API | What it does |
 | --- | --- |
 | [Ads API](https://developers.facebook.com/docs/marketing-api/reference/ad-account/capabilities/v22.0) | Check the ad account's capabilities and activate ad sets. |
-| [Reservation API](https://developers.facebook.com/docs/marketing-api/reservation) | Create and reserve reservation predictions. |
-| [Reservation API (reading)](https://developers.facebook.com/docs/marketing-api/reference/reach-frequency-prediction#Reading) | Reading reservation predictions. |
+| [Reservation API](https://developers.facebook.com/documentation/ads-commerce/marketing-api/reservation) | Create and reserve reservation predictions. |
+| [Reservation API (reading)](https://developers.facebook.com/documentation/ads-commerce/marketing-api/reference/ad-account/reachfrequencypredictions) | Reading reservation predictions. |
 
 **How to use (API specification):**
 1. Use the `reachfrequencypredictions` node to predict and use reservation predictions.

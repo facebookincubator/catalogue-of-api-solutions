@@ -11,9 +11,9 @@ developed. Data which may be evaluated: event match quality score, event volume,
 **APIs & developer docs:**
 | API | What it does |
 | --- | --- |
-| [Business Management API](https://developers.facebook.com/docs/marketing-api/reference/business/adspixels/) | Read pixel IDs. |
-| [Ads Pixel Node](https://developers.facebook.com/docs/marketing-api/reference/ads-pixel/#fields) | Read various metrics and metadata from the pixel node. |
-| [Dataset Quality API](https://developers.facebook.com/docs/marketing-api/conversions-api/dataset-quality-api#) | Dataset quality metrics for web CAPI (e.g. event match quality / EMQ score). |
+| [Business Management API](https://developers.facebook.com/documentation/ads-commerce/marketing-api/reference/business/adspixels) | Read pixel IDs. |
+| [Ads Pixel Node](https://developers.facebook.com/documentation/ads-commerce/marketing-api/reference/ads-pixel#fields) | Read various metrics and metadata from the pixel node. |
+| [Dataset Quality API](https://developers.facebook.com/documentation/ads-commerce/conversions-api/dataset-quality-api) | Dataset quality metrics for web CAPI (e.g. event match quality / EMQ score). |
 | [Dataset Quality API for Offline Events](https://developers.facebook.com/documentation/ads-commerce/conversions-api/dataset-quality-api/offline-events) | Dataset quality metrics for offline CAPI (e.g. offline dataset quality score). |
 
 **How to use (API specification):**

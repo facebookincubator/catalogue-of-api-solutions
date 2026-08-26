@@ -10,10 +10,10 @@ if they are performant.
 **APIs & developer docs:**
 | API | What it does |
 | --- | --- |
-| [Business Management API](https://developers.facebook.com/docs/marketing-api/business-asset-management/guides/catalog/) | Extract ad account IDs within and across businesses. |
-| [Ads API](https://developers.facebook.com/docs/marketing-api/reference/ad-account/) | Read and write changes to campaign structures. |
-| [Advantage+ Creative API](https://developers.facebook.com/docs/marketing-api/creative/advantage-creative/get-started/) | Opt-in/opt-out of creative features, including AI features. |
-| [Ads Performance Recommendations API](https://developers.facebook.com/docs/marketing-api/overview/performance-recommendations) | Read and write changes for optimal ads (ad / ad set / campaign level). |
+| [Business Management API](https://developers.facebook.com/docs/business-management-apis/business-asset-management/guides/ad-accounts) | Extract ad account IDs within and across businesses. |
+| [Ads API](https://developers.facebook.com/documentation/ads-commerce/marketing-api/reference/ad-account) | Read and write changes to campaign structures. |
+| [Advantage+ Creative API](https://developers.facebook.com/documentation/ads-commerce/marketing-api/creative/advantage-creative/get-started) | Opt-in/opt-out of creative features, including AI features. |
+| [Ads Performance Recommendations API](https://developers.facebook.com/documentation/ads-commerce/marketing-api/overview/performance-recommendations) | Read and write changes for optimal ads (ad / ad set / campaign level). |
 
 **How to use (API specification):**
 1. Using the Business Management API, extract all ad account IDs within and across businesses: `<BUSINESS_ID>/owned_ad_accounts` (and `client_ad_accounts`).
@@ -23,7 +23,7 @@ if they are performant.
    - *Creative features:* creative features live in `degrees_of_freedom_spec.creative_features_spec`: `video_auto_crop`, `adapt_to_placement`.
    - *Audio features:* `music` is opted in via `asset_feed_spec.audios=[{"type":"random"}]`
    - *Enrolling status:* features are applied by `enroll_status` set as `OPT_IN`/`OPT_OUT`.
-4. Using the Ads API, [create ads from reels](https://developers.facebook.com/docs/marketing-api/creative/reels-ads) or update the existing ad IDs with the various opt-in features (see above).
+4. Using the Ads API, [create ads from reels](https://developers.facebook.com/documentation/ads-commerce/marketing-api/creative/reels-ads) or update the existing ad IDs with the various opt-in features (see above).
    - *Detail:* repurpose an organic reel by creating the creative at `act_<AD_ACCOUNT_ID>/adcreatives` with `object_id=<PAGE_ID>`, `instagram_user_id`, `source_instagram_media_id=<IG_MEDIA_ID>`; ad set placement `publisher_platforms=["instagram"]`, `instagram_positions=["reels"]`. Eligibility: <90s, 9:16, no third-party music/GIFs/stickers.
 
 **Build specification:**

@@ -11,7 +11,7 @@ search-based criteria.
 **APIs & developer docs:**
 | API | What it does |
 | --- | --- |
-| [Facebook Creator Discovery API](https://developers.facebook.com/docs/fb-creator-discovery/) | Creator-ID-based, or flexible filter/search-based discovery of content creators. |
+| [Facebook Creator Discovery API](https://developers.facebook.com/documentation/fb-creator-discovery) | Creator-ID-based, or flexible filter/search-based discovery of content creators. |
 
 > **Prerequisites:** Facebook Login for Business determines access (same onboarding/terms flow as Instagram Creator Discovery).
 > **Advanced access** is required for the app permission `facebook_creator_marketplace_discovery`

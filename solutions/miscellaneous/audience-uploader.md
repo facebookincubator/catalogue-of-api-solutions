@@ -9,7 +9,7 @@
 **APIs & developer docs:**
 | API | What it does |
 | --- | --- |
-| [Audience API](https://developers.facebook.com/docs/marketing-api/audiences/) | Create, update and delete audiences. See [Customer file custom audiences](https://developers.facebook.com/docs/marketing-api/audiences/guides/custom-audiences/). |
+| [Audience API](https://developers.facebook.com/documentation/ads-commerce/marketing-api/audiences) | Create, update and delete audiences. See [Customer file custom audiences](https://developers.facebook.com/documentation/ads-commerce/marketing-api/audiences/guides/custom-audiences). |
 | [Custom Audience Terms of Service](https://developers.facebook.com/documentation/ads-commerce/marketing-api/audiences/reference/custom-audience-terms-of-service) | Information related to custom audience terms of service. |
 
 **How to use (API specification):**
@@ -30,7 +30,7 @@
 3. Build a user interface in order to handle the upload of customer data at scale.
 4. In the back-end, ensure a proper mechanism is leveraged in order to retry uploads (upon fail) and that batch sizes are limited to 10,000 records.
    - *Detail:* confirmed 10,000/request cap; for larger uploads reuse one `session_id`, increment `batch_seq` from 1, set `last_batch_flag=true` on the final batch (a session auto-terminates ~90 min after the first batch). Retriable signals: `num_invalid_entries > 0` (re-check hashing).
-5. In cases, custom audience terms of service may need to be accepted (either on behalf of the advertiser or as an agency). This is explained [here](https://developers.facebook.com/docs/marketing-api/audiences/reference/custom-audience-terms-of-service/).
+5. In cases, custom audience terms of service may need to be accepted (either on behalf of the advertiser or as an agency). This is explained [here](https://developers.facebook.com/documentation/ads-commerce/marketing-api/audiences/reference/custom-audience-terms-of-service).
    - *Detail:* check programmatically via `GET act_<AD_ACCOUNT_ID>?fields=tos_accepted` → `{"tos_accepted":{"custom_audience_tos":1}}`. The API rejects create/edit of customer-file audiences until accepted; system users require a non-system user to accept first.
    - *Detail:* system users cannot accept custom audience terms of service. A real user has to accept. `GET act_<AD_ACCOUNT_ID>?fields=tos_accepted` can be called to check if an ad account has the terms of accepted (a value of `"custom_audience_tos": 1` means they have been signed).
 6. Opportunity to expand functionality: this solution is introductory; expand it using the Custom Audience API and other targeting options such as Advantage targeting. Consider combining customer file custom audiences with audience suggestions, and pairing this with **Targeting & Reach Estimate** to better forecast reach estimates.
