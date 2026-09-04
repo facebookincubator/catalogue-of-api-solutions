@@ -21,9 +21,10 @@ produce **MVP code** and **UI mock-ups** for any solution below. Suggested promp
 Each solution is self-contained: it names the exact endpoints to call and links the official
 developer documentation so generated code can be grounded in the real API.
 
-Where a solution is split into modules — as the Opportunity Score Dashboard is — each module file
-stands on its own and can be handed to an agent by itself. Load the solution's `SOLUTION-DESIGN.md`
-alongside it when you want the agent to also honour the frameworks shared across modules.
+Where a solution is split into modules — as the Opportunity Score Dashboard and Creator Discovery &
+Partnership Ads are — each module file stands on its own and can be handed to an agent by itself.
+Load the solution's `SOLUTION-DESIGN.md` alongside it when you want the agent to also honour the
+frameworks shared across modules.
 
 ### Who does what
 | Team | Owns | Catalogue section they drive |
@@ -65,10 +66,7 @@ pinning are intentionally **not** covered here — handle those in a separate en
 | Leads | [Leads Retrieval Set-up & Checker](solutions/leads/leads-retrieval-set-up-checker.md) |
 | Catalogue | [Catalogue Health Dashboard](solutions/catalogue/catalogue-health-dashboard.md) |
 | Catalogue | [Catalogue Batch & Feed Optimiser](solutions/catalogue/catalogue-batch-feed-optimiser.md) |
-| Creators | [Instagram Creator Discovery](solutions/creators/instagram-creator-discovery.md) |
-| Creators | [Facebook Creator Discovery](solutions/creators/facebook-creator-discovery.md) |
-| Creators | [Recommended Creator Content](solutions/creators/recommended-creator-content.md) |
-| Creators | [Partnership Ads Booster](solutions/creators/partnership-ads-booster.md) |
+| Creators | [Creator Discovery and Partnership Ads Booster](solutions/creators/creator-discovery-and-partnership-ads-booster/SOLUTION-DESIGN.md) — a five-module set: [Creator Discovery](solutions/creators/creator-discovery-and-partnership-ads-booster/creator-discovery.md), [Organic Content Creation](solutions/creators/creator-discovery-and-partnership-ads-booster/organic-content-creation.md), [Permissioning](solutions/creators/creator-discovery-and-partnership-ads-booster/permissioning.md), [Advertisable Content](solutions/creators/creator-discovery-and-partnership-ads-booster/advertisable-content.md), [Partnership Ads Creation](solutions/creators/creator-discovery-and-partnership-ads-booster/partnership-ads-creation.md) |
 | Creative | [Reels Performant Creative Dashboard](solutions/creative/reels-performant-creative-dashboard.md) |
 | Creative | [AI Creative Enhancer](solutions/creative/ai-creative-enhancer.md) |
 | Creative | [Creative Fatigue Notifier](solutions/creative/creative-fatigue-notifier.md) |

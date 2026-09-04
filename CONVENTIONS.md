@@ -189,8 +189,9 @@ can point back):
 | `613` | Reservation Planner | Reservation (R&F) hourly rate limit — wait for the next window before retrying. |
 | `error_code=4` / subcode `1504022` | Insights Data Warehouse & Dashboard | Insights throttling — watch the throttle headers, narrow the query, back off. |
 | `1870090` | Audience Uploader | Custom Audience Terms of Service not accepted — a **real (non-system) user** must accept first. |
-| `3961010` / `3961014` / `3961021`–`3961025` | Facebook Creator Discovery | Invalid creator / ineligible / invalid filter or range — validate inputs and skip ineligible creators. |
-| subcode `10` | Facebook / Instagram Creator Discovery | Creator invited but not yet onboarded — expect a partial field set. |
+| `3961009`, `3961010`, `3961014`–`3961019`, `3961021`, `3961022`, `3961024` | Creator Discovery (Facebook) | Could not load creator/content, ineligible or not-yet-invited creator, or an invalid metric, period, time range or filter value — validate inputs and skip ineligible creators. |
+| `10` | Creator Discovery | Meaning differs by surface: on Facebook, the creator is not onboarded to insights sharing (expect a partial field set); on Instagram, permission denied — the app lacks the discovery permission, or the brand is not eligible. |
+| `INSTAGRAM_PLATFORM_API__PERMISSION` / `INSTAGRAM_PLATFORM_API__INVALID_PARAM` | Organic Content Creation | Paid partnership label rejected — creator not eligible for branded content, sponsor not taggable, more than two sponsors, or self-tagging. Fix the input; do not retry. |
 
 **Rule of thumb:** retry only transient and rate-limit errors (with backoff + jitter); fix-and-resubmit
 auth and validation errors; and capture `code`, `error_subcode` and `fbtrace_id` on every failure for

@@ -5,6 +5,47 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.0] - 2026-09-01
+
+### Changed
+
+- Replace the four separate **Creators** solutions — Instagram Creator Discovery, Facebook Creator Discovery, Recommended Creator Content and Partnership Ads Booster — with a single modularised solution set, **Creator Discovery and Partnership Ads Booster**, structured as one module per stage of the end-to-end creator flow: **Creator Discovery**, **Organic Content Creation**, **Permissioning**, **Advertisable Content** and **Partnership Ads Creation**.
+- Adopt the **folder-per-solution** layout for the Creators section. The five modules live in `solutions/creators/creator-discovery-and-partnership-ads-booster/`, superseding `solutions/creators/instagram-creator-discovery.md`, `facebook-creator-discovery.md`, `recommended-creator-content.md` and `partnership-ads-booster.md`.
+- Merge Instagram Creator Discovery and Facebook Creator Discovery into a single **Creator Discovery** module, so a build covers both surfaces from one specification instead of duplicating the discovery pattern per platform.
+- Distribute **Recommended Creator Content** across **Advertisable Content** and **Partnership Ads Creation**, and retire the name. Meta's ranking of creator content is a property of the advertisable-content flow — surfaced through `is_recommended` and the default `sort_by=RECOMMENDED` — rather than a separate API, and the previous naming implied otherwise.
+- Fold **Partnership Ads Booster** into **Permissioning** and **Partnership Ads Creation**, removing the duplicated coverage of the Partnership Ads Advertisable Content API and the adcreative flow that previously appeared in both it and Recommended Creator Content.
+- Update the `README.md` index to a single Creator Discovery and Partnership Ads Booster row linking the solution design and the five modules, and note that more than one solution is now modular.
+- Retarget the creator error-code rows in `CONVENTIONS.md` at the new module names.
+
+### Added
+
+- Add `solutions/creators/creator-discovery-and-partnership-ads-booster/SOLUTION-DESIGN.md`, holding what the five modules share: why the solution is modular, how the modules interlink, the token model, the two permission routes, the eligibility field reference, the access and permissions model, the partial-data rules, the error codes and the human-review requirement for writes.
+- Document the **token model** as the organising constraint of the solution set: the five modules are not all called with the same token, and two post-level permissioning routes — allowing a post to be boosted and minting an ad code — require a token held by the **creator** rather than the brand or its agency. An agency that does not build a creator-facing login cannot offer those routes at all.
+- Add **Permissioning** as a module in its own right, specifying both routes end to end for the first time. Instagram account-level via `POST`/`GET` `<BUSINESS_ACCOUNT_ID>/branded_content_ad_permissions` (request by `creator_instagram_account` or `creator_instagram_username`, list filtered by `creator_username`, revoke with `revoke=true`, batch as an array of actions, `limit` up to 1,000); the approved-creator list via `GET`/`POST`/`DELETE` `<USER_ID>/branded_content_tag_approval` (maximum 100 user IDs per request, all-or-nothing on `POST`); the per-post boost toggle via `GET`/`POST` `<IG_MEDIA_ID>/branded_content_partner_promote` (`sponsor_id`, `permission`); and ad codes via `POST`/`DELETE` `<IG_MEDIA_ID>/partnership_ad_code`. None of these endpoints appeared anywhere in the catalogue previously.
+- Document **Facebook account-level permissioning** as a separate implementation from the Instagram one — base URL `partnership-ads/fb-account-level-permissions/<PAGE_ID>`, an `Authorization: Bearer` header, the `facebook_branded_content_ads_brand` scope, the `status`/`partner_page_ids`/`permission_direction` filters, and the `send-request`, `cancel-request`, `accept-request`, `reject-request` and `remove-permission` actions — so a build treats the two surfaces as separate clients behind one interface rather than assuming account-level is Instagram-only.
+- Document that ad codes are the only route that reaches **archived content and hidden Collab posts**, that the receiving brand partner replaces any existing paid partner, and that previously boosted content cannot be edited but can be boosted again.
+- Add **Organic Content Creation**, covering the [Content Publishing API](https://developers.facebook.com/documentation/instagram-platform/content-publishing) for agencies that produce content on the advertiser's behalf: container creation and `media_publish`, reels, stories and carousels, resumable video upload via `rupload.facebook.com`, `status_code` polling, and the 100-posts-per-rolling-24-hours limit read from `content_publishing_limit`.
+- Document the **paid partnership label at publish time** via `branded_content_sponsor_ids` (maximum 2) and `is_paid_partnership`, including that pre-approving a creator through `branded_content_tag_approval` is what makes the label resolve to the brand name immediately instead of sitting pending.
+- Document the newer Instagram creator filters in **Creator Discovery**: `custom_audience_id` for follower overlap with the brand's own customers, `creator_follower_growth`, `creator_latest_post_activity`, `major_audience_device_type`, `major_audience_states` and `reels_interaction_rate`.
+- Add the `<IG_USER_ID>/creator_marketplace_brand_info` endpoint, which supplies the custom audiences behind `custom_audience_id`, requires `ads_management` on top of the discovery scopes but takes no ad account ID, and reports whether the brand has ad account access at all through `custom_audiences_access_status`.
+- Document the **new ad creative** route in **Partnership Ads Creation** — `POST act_<AD_ACCOUNT_ID>/adcreatives` with `page_id` set to either the brand's or the creator's Facebook Page to choose the primary identity, the required `degrees_of_freedom_spec.creative_features_spec`, and the delivery consequence of an unlinked creator Instagram/Facebook pair — alongside the existing boost-an-existing-post route.
+- Document `eligibility_errors` on `partnership_info`, so a build can explain why content is not `AD_READY` before contacting a creator.
+- Record that **Permissioning** and **Advertisable Content** can be built in either order, depending on where the content came from: commissioned content has a known creator from the outset, so the permission is secured first, whereas content a creator posted independently has to be discovered first and its `partnership_info` read to see which posts still need permission.
+
+### Fixed
+
+- Correct the Facebook content-search `sort_by` values carried over from the previous Facebook Creator Discovery solution. `followers` and `relevance` belong to the creators endpoint; the content endpoint takes `create_time` (default), `clicks`, `comments`, `interactions`, `reach`, `reactions`, `shares` or `views`.
+- Correct the Facebook `content_type` filter values, also carried over. The filter accepts `LINKS`, `LIVE`, `PHOTOS`, `REELS`, `TEXT` and `VIDEOS`; `story` is a content-type breakdown on the insights metrics, not a filter value, and `TEXT` was missing.
+- Correct the Instagram creator insights time ranges, which previously used Facebook's `L90` notation. The Instagram endpoint takes literal enums — `this_week`, `last_14_days`, `this_month`, `last_90_days`, `lifetime` — and the two surfaces do not share a time-range vocabulary.
+- Separate the two meanings of error `10`, previously documented as a single "creator invited but not onboarded" case for both surfaces. On Facebook it means the creator is not onboarded to insights sharing; on Instagram it is a permission denial, raised either because the app lacks `instagram_creator_marketplace_discovery` or because the brand is not eligible to onboard.
+- Replace the `3961021`–`3961025` error range with the documented codes `3961021`, `3961022` and `3961024`, and add the previously undocumented `3961009`, `3961015` and `3961016`–`3961019`.
+- Show the partnership ad code nested inside the `branded_content` object on `POST act_<AD_ACCOUNT_ID>/adcreatives`, rather than as a top-level `instagram_boost_post_access_token` parameter.
+- Remove the undocumented claim, carried over from the previous Instagram Creator Discovery solution, that `total_followers` is the only insights metric returned for a creator who has not onboarded. What the reference actually documents is that `gender` and `age_bucket` are available only for onboarded creators, that `similar_to_creators` matches only onboarded creators, and that a `username` search returns an eligible professional account regardless of onboarding status. Read the `onboarded_status` response field rather than inferring onboarding from missing data.
+
+### Removed
+
+- Remove `solutions/creators/instagram-creator-discovery.md`, `solutions/creators/facebook-creator-discovery.md`, `solutions/creators/recommended-creator-content.md` and `solutions/creators/partnership-ads-booster.md`. Their content is carried into the five modules above.
+
 ## [1.2.1] - 2026-08-26
 
 ### Changed
@@ -75,6 +116,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add `CONVENTIONS.md`, a shared conventions and domain primer covering the ads entity hierarchy, Graph API mechanics, units/ID/status gotchas, the access and auth model, rate limits and data freshness, asynchronous Insights API jobs, error handling with common error codes, and a glossary.
 - Establish shared build conventions across all solutions: Graph API base URL, the `act_` ad-account prefix rule, standard placeholder tokens, the owned/client portfolio enumeration scale pattern, and scheduled-job recommendations.
 
+[1.3.0]: https://github.com/facebookincubator/catalogue-of-api-solutions/compare/v1.2.1...v1.3.0
 [1.2.1]: https://github.com/facebookincubator/catalogue-of-api-solutions/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/facebookincubator/catalogue-of-api-solutions/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/facebookincubator/catalogue-of-api-solutions/compare/v1.0.0...v1.1.0
