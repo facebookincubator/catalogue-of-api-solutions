@@ -195,7 +195,7 @@ each — do not write one handler for both.
 | `INSTAGRAM_PLATFORM_API__PERMISSION` | Organic Content Creation | Creator not eligible for branded content — branded content tools must be enabled on the account |
 | `INSTAGRAM_PLATFORM_API__INVALID_PARAM` | Organic Content Creation | Sponsor cannot be tagged, more than two sponsors, or self-tagging |
 
-See [`CONVENTIONS.md`](../../../CONVENTIONS.md) for the catalogue-wide error envelope, the retry
+See [`CONVENTIONS.md`](../../CONVENTIONS.md) for the catalogue-wide error envelope, the retry
 rules by category, and the `fbtrace_id` logging requirement.
 
 ### Human review before writes
@@ -215,5 +215,5 @@ configurable approval rules in front of both. Create ad objects in `PAUSED` stat
 | [Partnership Ads Advertisable Content API](https://developers.facebook.com/documentation/ads-commerce/marketing-api/ad-creative/partnership-ads/content-discovery-api) | Advertisable Content, Partnership Ads Creation |
 | [Ads API](https://developers.facebook.com/documentation/ads-commerce/marketing-api/reference/ad-account) | Partnership Ads Creation |
 
-See [`CONVENTIONS.md`](../../../CONVENTIONS.md) for the conventions that apply across the whole
+See [`CONVENTIONS.md`](../../CONVENTIONS.md) for the conventions that apply across the whole
 catalogue — Graph API base URL, the `act_` prefix rule, placeholders and pagination.

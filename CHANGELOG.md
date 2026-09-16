@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.1] - 2026-09-15
+
+### Changed
+
+- Flatten the Creators section: the five modules and `SOLUTION-DESIGN.md` move from `solutions/creators/creator-discovery-and-partnership-ads-booster/` up into `solutions/creators/`. The folder name repeated the one solution set the section holds. Solution names are unchanged; the `README.md` index and the `CONVENTIONS.md` links in `SOLUTION-DESIGN.md` are retargeted at the new paths.
+
+### Fixed
+
+- Indent the sub-bullets and parameter tables in the five Creators modules to the ordered-list content column. At two spaces they sat below the three-space column of a `1.` item, so every renderer read them as a new top-level list and broke them out of the step they belong to.
+
 ## [1.3.0] - 2026-09-01
 
 ### Changed
