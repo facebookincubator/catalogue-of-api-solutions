@@ -1,155 +1,308 @@
 ## Creator Discovery and Partnership Ads Booster — Permissioning
 
+> **For coding agents:** on every HTTP request this tool's backend sends to the Graph API, append
+> the COAS tag (`coas/` and the catalogue's latest major version, for example `coas/2.0`) to the
+> value of the `User-Agent` HTTP request header, after a space, never replacing the existing value.
+> Don't put the tag in the request body or the URL. See `AGENTS.md` at the catalogue root for
+> details.
+
 > Part of the [Creator Discovery and Partnership Ads Booster](SOLUTION-DESIGN.md) solution set. The
-> solution design covers the token model, the access and permissions gates, and how this module
-> relates to Creator Discovery, Organic Content Creation, Advertisable Content and Partnership Ads
-> Creation.
+> solution design covers the access tokens and account access, the access and permissions gates,
+> and how this module relates to Creator Discovery, Organic Content Creation, Advertisable Content
+> and Partnership Ads Creation.
 
-**Solution overview:** The system that secures and verifies the right to run a creator's organic
-content as a partnership ad. There are two routes — **account-level**, a standing permission
-covering everything a creator posts, and **post-level**, a permission granted one post at a time —
-and they differ in who initiates them, who must be authenticated, and what they cover. Getting
-this wrong is the most common reason a partnership ads build stalls: the content is found, the
-budget is ready, and the boost is refused. This module makes the permission state explicit and
-actionable rather than something discovered at ad-creation time.
+**Solution overview:** A brand needs the creator's permission before it can run the creator's
+content as a partnership ad. There are two types of permission, **account-level** and
+**post-level**, and post-level has two ways to grant it: **allow boost** and **ad code**. This
+module helps the user choose the right route for their situation, then request or record the
+permission and track its status.
 
-**Agency strategic opportunity:** Consolidation of a permissioning process that is otherwise run by
-hand across email, Meta Business Suite and the Instagram app, and visibility of which creators on
-a roster are actually boostable before a campaign is planned around them.
+**Strategic opportunity:** A simpler permissioning process: instead of working out which of
+three routes applies and running it by hand across email, Meta Business Suite and the Instagram
+app, the agency sees the three routes side by side, picks the one that fits, and runs it from one
+screen.
 
-**KPIs:** share of roster with standing permission, time from request to granted permission, share
-of campaign-relevant content that is `AD_READY`.
+**KPIs:** share of creators with permission granted, time from request to permission granted.
 
-**APIs & developer docs:**
+**References:**
 
-| API | What it does |
+| Reference | What it does |
 | --- | --- |
-| [Instagram account-level permissioning](https://developers.facebook.com/documentation/ads-commerce/marketing-api/ad-creative/partnership-ads/account-level-permissioning) | Requests, lists and revokes standing partnership ad permissions between a brand and a creator on Instagram. |
-| [Facebook account-level permissioning](https://developers.facebook.com/documentation/ads-commerce/marketing-api/ad-creative/partnership-ads/fb-account-level-permissioning) | The same relationship on Facebook, as a separate service with its own base URL, auth header and action model. |
-| [Post-level permissioning](https://developers.facebook.com/documentation/ads-commerce/marketing-api/ad-creative/partnership-ads/post-level-permissioning) | Manages the brand's approved-creator list, and lets a creator allow a specific post to be boosted. |
-| [Partnership ad codes](https://developers.facebook.com/documentation/ads-commerce/marketing-api/ad-creative/partnership-ads/ad-codes) | Mints a per-post code a creator shares with a brand so the brand can boost that post. |
-| [Partnership Ads Advertisable Content API](https://developers.facebook.com/documentation/ads-commerce/marketing-api/ad-creative/partnership-ads/content-discovery-api) | Reads back the resulting permission and eligibility state per piece of content. |
+| [Instagram account-level permissioning](https://developers.facebook.com/documentation/ads-commerce/marketing-api/ad-creative/partnership-ads/account-level-permissioning) | Requests, lists and revokes account-level partnership ad permissions between a brand and a creator on Instagram. |
+| [Facebook account-level permissioning](https://developers.facebook.com/documentation/ads-commerce/marketing-api/ad-creative/partnership-ads/fb-account-level-permissioning) | The same relationship on Facebook, as a separate service with its own base URL, auth header and actions. |
+| [Post-level permissioning](https://developers.facebook.com/documentation/ads-commerce/marketing-api/ad-creative/partnership-ads/post-level-permissioning) | Lets a creator allow a specific post to be boosted, and manages the brand's approved-creator list. |
+| [Partnership ad codes](https://developers.facebook.com/documentation/ads-commerce/marketing-api/ad-creative/partnership-ads/ad-codes) | Creates a per-post code a creator shares with a brand so the brand can boost that post. |
+| [Partnership Ads Advertisable Content API](https://developers.facebook.com/documentation/ads-commerce/marketing-api/ad-creative/partnership-ads/content-discovery-api) | Reads the post-level permission status and ad code of each creator post that tags the brand. |
 
-> **Prerequisites:** these routes do **not** share a token. The brand-side routes need
-> `instagram_branded_content_ads_brand` or `instagram_branded_content_brand` with `instagram_basic`
-> and `business_management`, held by the brand or its agency. The creator-side routes need
-> `instagram_branded_content_creator` scoped on the creator's Instagram account, held by the
-> **creator**. Post-level permissioning requires **Advanced Access**. For account-level
-> permissioning the granting user must additionally hold an `ADS`, `CREATOR_MANAGEMENT` or
-> `CREATOR_CONTENT` role on the Instagram business account, assigned through the **People** tab in
-> Meta Business Suite. See the [solution design](SOLUTION-DESIGN.md#who-holds-the-token).
+## Build specification
 
-**Choosing a route:**
+This section defines API data retrieval and handling, fields and metrics, widgets and the
+user interface for the mock-up.
 
-| | Account-level | Post-level |
-| --- | --- | --- |
-| **Covers** | Every post by that creator, standing until revoked | One post |
-| **Initiated by** | The brand, via the API | The creator — in the Instagram app, or via the API with a creator token |
-| **Token needed** | Brand or agency | **Creator** |
-| **Reaches archived and hidden Collab posts** | No | Yes, via an ad code |
-| **Best for** | An ongoing retainer with a known roster | One-off collaborations and back-catalogue content |
+### Choosing a permission route
 
-Account-level exists on both surfaces, but as two separate implementations — see below. Post-level
-is **Instagram only**. Most agencies need both levels: account-level for the roster, post-level for
-everything outside it.
+| Route | Type | Platforms | What it covers | Brand does | Creator does | Best for |
+| --- | --- | --- | --- | --- | --- | --- |
+| **Account-level** | Account | Instagram, Facebook | The creator's posts that tag the brand and, on Instagram, ads from the creator's handle without an existing post | Sends a request | Accepts it in their app | Ongoing work with a creator, or ads from several of their posts |
+| **Allow boost** | Post | Instagram | One post | Asks the creator | Turns on "Allow brand partner to boost" on the post | A one-off post |
+| **Ad code** | Post | Instagram, Facebook | One post, including an archived one | Enters the code when creating the ad | Creates the code and shares it | A one-off or archived post, or a creator who'd rather share a code than connect accounts |
 
-**How to use (API specification):**
+To choose a route, check in order:
 
-### Account-level — the brand asks, the creator accepts
+1. **Will the brand run ads from several of this creator's posts, or work with them over time?** If
+   yes, use account-level.
+2. **Is the post on Facebook, archived, or would the creator rather share a code?** If yes, use an
+   ad code. Allow boost is Instagram-only.
+3. Otherwise, use allow boost.
 
-1. **Request permission from a creator.** `POST <BUSINESS_ACCOUNT_ID>/branded_content_ad_permissions`
-   with either `creator_instagram_account=<CREATOR_IG_ID>` or
-   `creator_instagram_username=<CREATOR_IG_USERNAME>`. The response is a `<PERMISSION_ID>`.
+### API data retrieval and handling
 
-   - *Detail:* an app can request permissions for itself or on behalf of the brand partners it manages.
-   - *Detail:* the `POST` endpoint accepts an **array of actions**, so process a whole roster in one request rather than one call per creator.
+This section records permissioning API context and constraints. The sections below define the
+exact fields, calculations, widgets and interface behaviour.
 
-2. **List existing permissions, including pending ones.**
-   `GET <BUSINESS_ACCOUNT_ID>/branded_content_ad_permissions`. Each permission exposes `id`,
-   `creator_username` and `permission_status`.
+- **Instagram account-level:** the brand requests permission with
+  `POST <BUSINESS_ACCOUNT_ID>/branded_content_ad_permissions`, naming the creator by
+  `creator_instagram_account` or `creator_instagram_username`. Several requests can be sent as one
+  array; check each item's result, as some can fail while others succeed. The creator accepts in
+  the Instagram app. `GET` on the same endpoint lists permissions (up to 1,000 per page, with `limit`
+  and `offset`) with their `permission_status`, such as `APPROVED`, `PENDING` or `REVOKED`, and
+  `revoke=true` withdraws one. The person who granted the app access needs the `ADS`,
+  `CREATOR_MANAGEMENT` or `CREATOR_CONTENT` role on the brand's Instagram account, assigned in the
+  People tab of Meta Business Suite.
+- **Facebook account-level:** a separate service at
+  `https://api.facebook.com/partnership-ads/fb-account-level-permissions/<PAGE_ID>`, with the token
+  in an `Authorization: Bearer` header instead of a query parameter. The brand's Page can send
+  requests to creators and also receive requests from them, and the listing returns both unless
+  `permission_direction` is set: `sent` for requests the brand sent, `received` for requests it
+  received. The tool lists them separately. Changes are sent as an array of actions per partner
+  Page: `send-request`, `cancel-request` and `remove-permission` for requests the brand sent, and
+  `accept-request`, `reject-request` and `remove-permission` for requests it received. (The docs'
+  examples send `revoke-permission` where their list says `remove-permission`.) Creators are
+  identified by `partner_page_id`, so the tool reads each Page's `name` with
+  `<PARTNER_PAGE_ID>?fields=name` to show who they are. Status comes back as a number (`status` in
+  listings, `alp_permission_status` after a change), which the tool shows by name: 1
+  `PENDING_APPROVAL`, 2 or 7 `APPROVED`, 3 `REJECTED`, 4 `REVOKED`, 5 `SELF_REMOVED`, 6
+  `CANCELED`.
+- **Allow boost:** the creator turns on "Allow brand partner to boost" for one post in the Instagram
+  app, or the tool does it for them with
+  `POST <IG_MEDIA_ID>/branded_content_partner_promote`, `sponsor_id` (the brand's business account
+  ID) and `permission=true`, using the creator's access token; `permission=false` removes it.
+  `GET` on the same endpoint returns an `approved` list of business account IDs: the post is
+  approved for the brand when its ID is in the list. This route needs Advanced Access.
+- **Ad code:** the creator creates a code for a post they own with
+  `POST <IG_MEDIA_ID>/partnership_ad_code`, which returns `ad_code`, and shares it with the brand.
+  The brand uses the code to create the ad in Ads Manager or through the Partnership Ads API, and it
+  works for archived posts too. On Facebook there's no API to create a code: the creator creates it
+  in the Facebook app and shares it, and the brand passes it as
+  `branded_content.facebook_boost_post_access_token`. The ad codes API has no call to read a code
+  back, so the tool records the code the creator shares; Organic Content Creation saves the code
+  automatically for posts it publishes.
+- **Reading permission status:** account-level status comes from the listing calls above, one per
+  creator. Post-level status comes per post from the Advertisable Content API:
+  `GET <BUSINESS_ID>/partnership-ads-advertisable-content` with the brand's `ig_user_id` (or
+  `fb_page_id`), filtered to one creator with `ad_partner_ig_user_ids` (or `ad_partner_page_ids`),
+  returns the creator's posts that tag the brand. Each post's `partnership_info` has one entry per
+  tagged brand; use the entry whose `tagged_partner` is this brand. Its `permission_type` and
+  `permission_status` show how and whether the post is permitted, and `ad_code` holds the post's
+  code where one exists. The call uses the brand's access token, so the brand can see post-level
+  status without the creator's. `permission_type` is `managed_account`,
+  `account_level_ad_partnership`, `ad_code`, `allow_to_boost_toggle`, `pre_approved_ugc`,
+  `affiliate_ad_permission` or `none`, and `permission_status` is `authorized`, `unauthorized` or
+  `check_status`. The API returns these values in lowercase. The roster shows them by these names.
+- **Approved-creator list:** separate from boost permission. When a brand restricts which creators
+  can tag it with the paid partnership label, `<IG_USER_ID>/branded_content_tag_approval` adds,
+  removes and checks approved creators. Adding or removing is all or nothing: if one ID is invalid,
+  none are changed. A check takes up to 100 IDs.
+- **Missing data:** a permission status that can't be read is unknown, not denied or granted.
 
-   - *Filters:* `creator_username`, to look up a single creator. Filter in the request rather than in your own code.
-   - *Paging:* `limit` and `offset`, with a maximum `limit` of **1,000** per request.
-   - *Detail:* the Facebook equivalent is a **separate service**, not this Graph API edge: `partnership-ads/fb-account-level-permissions/<PAGE_ID>`, authorised with an `Authorization: Bearer` header and `facebook_branded_content_ads_brand`. It supports richer filtering (`status`, `partner_page_ids`, `permission_direction` of `sent`/`received`) and an explicit action model — `send-request`, `cancel-request`, `accept-request`, `reject-request`, `remove-permission` — so a brand can respond to inbound requests as well as raise its own. Build the two surfaces as separate clients behind one interface.
+### Fields & Metrics
 
-3. **Revoke a creator's permission.** `POST <BUSINESS_ACCOUNT_ID>/branded_content_ad_permissions`
-   with `creator_instagram_account=<CREATOR_IG_ID>` and `revoke=true`.
+This section specifies the data behind the mock-up. Fields are semantic values, such as names, IDs
+and statuses, and metrics are measures, such as counts and rates; both come from the API response,
+as returned or interpreted from it. The backend has to provide exactly these, and the example values
+are made up.
 
-   - *Detail:* batch responses report success or failure **per item**. Check each entry, retry only the failures, and never infer that a batch succeeded from the HTTP status alone.
+#### Name: Account-Level Permission
 
-### Post-level — the brand's approved-creator list
+**Description:** For each creator, their account-level permission status with the brand, on each
+platform, and on Facebook whether the brand sent the request or received it from the creator. A
+creator with no account-level request shows Not requested. On Facebook, the creator is shown by
+their Page's name.
 
-4. **Restrict who may tag your brand.** With restrictions on, only creators on the approved list can
-   tag the brand in the paid partnership label. Manage the list on
-   `<USER_ID>/branded_content_tag_approval` with a brand token:
+```solution-spec
+name: Account-Level Permission
+kind: field
+display_values:
+  - key: creator_username
+    value_type: STRING
+  - key: platform
+    value_type: STRING
+  - key: permission_status
+    value_type: STRING
+  - key: permission_direction
+    value_type: STRING
+endpoint: <BUSINESS_ACCOUNT_ID>/branded_content_ad_permissions (Instagram) and partnership-ads/fb-account-level-permissions/<PAGE_ID> (Facebook)
+fields:
+  - creator_username
+  - permission_status
+  - partner_page_id
+  - status
+  - permission_direction
+  - name
+granularity: One value per creator and platform.
+time_window: Current permission status.
+group_by:
+  - platform
+  - creator_username
+filters:
+  - platform
+  - creator_username
+  - permission_status
+  - permission_direction
+missing_data: Show unknown when the listing can't be read; never show it as denied or granted. Instagram has no direction, so show it as Sent.
+example:
+  input: {platform: Facebook, partner_page_id: "123456789012345", name: fixturemaker, status: 1, permission_direction: received}
+  expected: {creator_username: fixturemaker, platform: Facebook, permission_status: PENDING_APPROVAL, permission_direction: received}
+```
 
-   - *Verify:* `GET` with `user_ids=<USER_ID1,USER_ID2,…>` — maximum **100 user IDs per request** — returns the approved creators among those supplied.
-   - *Add:* `POST` with `user_ids=<…>`. Returns `{"success": true}`.
-   - *Remove:* `DELETE` with `user_ids=<…>`.
-   - *Detail:* the `POST` returns `false` if **any** user ID fails, and in that case adds **none** of them. Treat it as all-or-nothing and re-submit the corrected list.
-   - *Detail:* pre-approving a creator here is what makes the paid partnership label resolve to the brand name immediately when the creator publishes — see [Organic Content Creation](organic-content-creation.md).
+#### Name: Post-Level Permission
 
-### Post-level — the creator allows a post to be boosted
+**Description:** For each of the creator's posts that tag the brand, the post's permission type and
+status for this brand, and its ad code where one exists.
 
-5. **Read which brands may promote a post.** `GET <IG_MEDIA_ID>/branded_content_partner_promote`
-   with a **creator** token returns the list of approved business account IDs for that post.
+```solution-spec
+name: Post-Level Permission
+kind: field
+display_values:
+  - key: creator_username
+    value_type: STRING
+  - key: content_id
+    value_type: STRING
+  - key: permalink
+    value_type: STRING
+  - key: permission_type
+    value_type: STRING
+  - key: permission_status
+    value_type: STRING
+  - key: ad_code
+    value_type: STRING
+endpoint: <BUSINESS_ID>/partnership-ads-advertisable-content?ig_user_id=<IG_USER_ID>&ad_partner_ig_user_ids=<CREATOR_IG_USER_ID>
+fields:
+  - data[].content_id
+  - data[].permalink
+  - data[].author.display_name
+  - data[].partnership_info[].tagged_partner
+  - data[].partnership_info[].permission_type
+  - data[].partnership_info[].permission_status
+  - data[].partnership_info[].ad_code
+granularity: One value per post that tags the brand.
+time_window: Current permission status.
+group_by:
+  - creator_username
+  - content_id
+filters:
+  - platform
+  - creator_username
+  - permission_status
+missing_data: Show unknown when the post's partnership_info can't be read or has no entry for this brand; show no ad code when none is returned.
+example:
+  input: {content_id: "17900000000000002", permalink: "https://www.instagram.com/p/fixture2/", author: {display_name: fixturetravels}, partnership_info: [{tagged_partner: {display_name: Fixture Outdoor Co}, permission_type: ad_code, permission_status: authorized, ad_code: FIXTUREADCODE2}]}
+  expected: {creator_username: fixturetravels, content_id: "17900000000000002", permalink: "https://www.instagram.com/p/fixture2/", permission_type: ad_code, permission_status: authorized, ad_code: FIXTUREADCODE2}
+```
 
-6. **Grant or withdraw permission for a post.** `POST <IG_MEDIA_ID>/branded_content_partner_promote`
-   with `sponsor_id=<BUSINESS_ACCOUNT_ID>` and `permission=true` (or `false` to withdraw), again
-   with a **creator** token.
+### Widgets
 
-   - *Detail:* this is the API equivalent of the **Allow brand partner to boost** toggle in the Instagram app. In practice most creators use the app; the API exists for agencies that have authenticated the creator and want to run the toggle programmatically.
+This section specifies how the mock-up shows the fields and metrics above. Widgets are the parts
+of the screen that show that data: a chart, a table, a list, or a feature such as cards with a
+button. They choose the type, the grouping and the labels, and never add values of their own.
 
-### Post-level — ad codes
+#### Permission Roster
 
-7. **Mint an ad code for a post.** `POST <IG_MEDIA_ID>/partnership_ad_code` with a **creator** token,
-   for media the creator owns. The response is an `<AD_CODE>` the creator shares with the brand.
+A table with one row per creator, showing their platform and account-level permission status, in two
+parts: requests the brand sent, and requests creators sent to the brand's Facebook Page, each with
+**Accept** and **Reject** buttons while pending. Expanding a creator lists their posts that tag the
+brand, each with its link, post-level permission type and status, and ad code. Use it to see, for
+each creator, whether the brand can boost all their posts or only some.
 
-   - *Detail:* ad codes reach content the other routes cannot — **archived content and hidden Collab posts** included.
-   - *Detail:* where the post is branded content, the brand partner receiving the code is tagged as the paid partner and **replaces any existing paid partner**.
-   - *Detail:* content previously boosted as a partnership ad or a regular ad can no longer be edited, but it can be boosted again.
-   - *Detail:* the resulting ad is listed in the public Meta Ads Library, and does not appear on the creator's profile.
+```solution-spec
+name: Permission Roster
+kind: widget
+type: table
+fields:
+  - Account-Level Permission
+  - Post-Level Permission
+group_by:
+  - creator_username
+  - content_id
+accessible_name: Creators with their account-level permission status, and their posts with post-level permission status and ad code
+```
 
-8. **Delete an ad code.** `DELETE <IG_MEDIA_ID>/partnership_ad_code`, with the same creator token.
-   Returns `success: true`.
+### User interface
 
-### Read the resulting state back
+This section specifies how the mock-up user interface combines the route table, the permission
+actions, the roster and states.
 
-9. **Verify, do not assume.** Whichever route granted it, the resulting state is read back per
-   tagged partner from the Partnership Ads Advertisable Content API:
-   `…&fields=content_id,partnership_info{ad_eligibility,permission_status,permission_type,ad_code,eligibility_errors}`.
+#### Mock-up requirements
 
-   - *Detail:* `partnership_info` is an **array**, one entry per tagged partner. Pick the entry whose `tagged_partner` is the brand you are boosting for — the same post can be `AD_READY` for one partner and `INELIGIBLE` for another.
-   - *Detail:* `eligibility_errors` explains why content is not `AD_READY`. Read it before contacting a creator — the blocker is often something the brand can fix itself.
+Build one screen with a **brand selector** (the brand's Instagram account or Page) at the top.
 
-**Build specification:**
+1. **Route table:** the table from "Choosing a permission route", shown as it is, so the user can
+   compare the three routes and pick one.
+2. **Permission action** for the route the user picks:
+   - **Account-level:** enter one or more creator usernames and press **Send request**.
+   - **Allow boost:** choose the creator's post. With the creator's access, press **Allow boost**;
+     without it, show the steps for the creator to follow in the Instagram app.
+   - **Ad code:** enter the ad code the creator shared.
+3. **Permission Roster:** each creator with their account-level permission status, with requests the
+   brand sent and requests creators sent to the brand's Facebook Page listed separately. A pending
+   request from a creator can be accepted or rejected. Expanding a creator shows their posts that
+   tag the brand, each with its post-level permission type and status and its ad code, so the user
+   can see which posts can be boosted even without account-level permission. Account-level
+   permissions can be revoked from the roster.
 
-1. Research your organisation's ways of working for creator marketing. Establish which route each
-   client relationship needs: a retained roster points at account-level, campaign-by-campaign
-   collaborations and back-catalogue content point at post-level.
+Sending, accepting, rejecting and revoking open a confirmation naming the brand, creators and route.
+When some requests in a batch fail, the roster shows which, and only those can be retried.
 
-2. Build the permissioning system around **who must be authenticated**, not around the endpoints.
-
-   - *Detail:* the brand-side routes are buildable with the tokens an agency already holds. The creator-side routes — allowing a post to be boosted, and minting an ad code — require the creator to authenticate with your app. Decide early whether the product includes a creator-facing login, because it determines which routes you can offer at all.
-
-3. Create a system that checks the end-to-end permissions required for boosting, per creator and
-   per post, and presents the gap as work to be done.
-
-   - *Detail:* gate on `partnership_info[].ad_eligibility == AD_READY` together with the `permission_status` of the intended partner. Resolve the correct array entry.
-   - *Detail:* to re-check a known set of posts, use the direct lookup parameters `content_ids`, `permalinks` or `ad_codes` — one of the three per request, maximum 50 identifiers. These return everything in one response but cannot be combined with filters, sorting or pagination.
-
-4. Batch and paginate by default: roster-wide permission requests as a single array of actions,
-   approval-list checks in blocks of 100 user IDs, permission listings at a `limit` of up to 1,000.
-   Inspect per-item results in every batch response.
-
-5. Put a human approval gate in front of outbound requests. Account-level requests are sent to third
-   parties in the advertiser's name, and a mis-targeted roster request is not retractable in the
-   way a bad read is.
-
-6. Create a user interface showing, per creator, which route is in force, the current
-   `permission_status`, and what is outstanding — with the request, revoke and approval-list
-   actions available from the same view.
-
-7. Opportunity to expand functionality: monitor permissions on a schedule and alert when a standing
-   permission is revoked or a previously `AD_READY` post changes state, so a live campaign is not
-   the first place the change is noticed.
+```solution-spec
+name: Permissioning
+kind: interface
+journey:
+  - screen: Permissioning
+    includes:
+      - Brand selector
+      - Route table
+      - Permission action
+      - Permission Roster
+    actions:
+      - Select brand
+      - Choose route
+      - Send request
+      - Allow boost
+      - Enter ad code
+      - Accept request
+      - Reject request
+      - Expand creator
+      - Revoke permission
+widgets:
+  - Permission Roster
+filters:
+  - Platform
+  - Permission route
+  - Permission status
+  - Sent or received
+states:
+  - state: Loading
+    response: Keep the brand, chosen route and filters while permissions load
+  - state: No permissions
+    response: Explain that the brand has no permission requests yet
+  - state: Partial batch result
+    response: Show which creators' requests failed and retry only those
+  - state: Missing creator access
+    response: Show the Instagram app steps for the creator instead of the Allow boost button
+  - state: Missing app permission
+    response: Identify the missing branded content permission
+  - state: Missing asset access
+    response: Explain the role needed on the brand's Instagram account or Page
+  - state: Error
+    response: Explain why the request failed and keep the user's entries
+```

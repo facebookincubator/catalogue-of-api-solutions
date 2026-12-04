@@ -5,10 +5,9 @@
 > build conventions that apply to all solutions.
 
 This file is **scaffolding for implementation**, not part of the original source document.
-Authentication, access tokens, permissions/scopes and API version pinning are intentionally
-**not** covered in depth here — handle credentials in a separate environment/config file. The
-access *concepts* (standard vs advanced access, token types) are described below because they
-gate which solutions an agency can build.
+Authentication credentials and API version pinning are intentionally **not** covered in depth here
+— handle credentials in a separate environment/config file. Permission names and access concepts
+are included because they determine which Marketing API calls are available.
 
 ---
 
@@ -21,6 +20,92 @@ These conventions apply to every solution.
 - **Placeholders:** `<BUSINESS_ID>`, `<AD_ACCOUNT_ID>` (used as `act_<AD_ACCOUNT_ID>`), `<CAMPAIGN_ID>`, `<PIXEL_ID>`, `<CATALOG_ID>`, `<APP_ID>`, `<PAGE_ID>`, etc. Replace before calling.
 - **Scale pattern:** most solutions start by enumerating assets across a business portfolio (e.g. `<BUSINESS_ID>/owned_ad_accounts` and `<BUSINESS_ID>/client_ad_accounts`) then iterating.
 - **Scheduling:** several solutions recommend a scheduled job (e.g. CRON) for repeated evaluation/alerts.
+
+### Fields, metrics and widgets
+
+Each module's `solution-spec` blocks separate the data from how it's shown:
+
+- **Fields** (`kind: field`) are semantic values, such as names, IDs, statuses and categories.
+- **Metrics** (`kind: metric`) are measures, such as EMQ, spend or a count.
+- Both come from the API response, as returned or interpreted from it, and together they are the
+  data the backend has to provide. Each block's clean name (its `#### Name:` heading) is what the
+  user interface shows; the names inside the block are the exact API syntax.
+- **Widgets and the interface** only decide how that data is shown. Every value on screen
+  must come from a field or metric, never from the widget itself.
+- Example values and sample data are made up.
+
+### Business filter
+
+Every tool is used across many clients, so every solution has the same top-level filter: a
+**Business** selector at the top of every screen. A business portfolio (`<BUSINESS_ID>`) stands in
+for the agency's or advertiser's client, advertiser or business unit.
+
+- The selector lists the businesses the user can access (`me/businesses`) by their clean name, the
+  business's `name`, not its ID.
+
+- Choosing a business scopes everything below it to the assets that business owns or has been
+  given access to: ad accounts (`<BUSINESS_ID>/owned_ad_accounts` and
+  `<BUSINESS_ID>/client_ad_accounts`), Pages, Instagram accounts, datasets, catalogues and so on.
+  Module-specific selectors, such as an ad account or a brand, list only that business's assets.
+- Modules don't repeat this filter: `business_id` isn't listed in the blocks' `filters`, and
+  "Business" isn't listed in the interface filters. A module only lists the filters it adds.
+- An API path that needs the business ID, such as `<BUSINESS_ID>/recommendations`, uses the
+  selected business.
+- The [Business Management API](https://developers.facebook.com/docs/business-management-apis/)
+  lists the businesses and their assets, so modules don't repeat it in their References. A module
+  only lists it when its own data comes from a business edge, such as the datasets in
+  `<BUSINESS_ID>/adspixels` or the studies in `<BUSINESS_ID>/ad_studies`.
+
+### Ads Manager links
+
+There is no API for Ads Manager links, but a link to a campaign, ad set or ad can be built from its
+IDs and the ad account ID (without the `act_` prefix):
+
+- Ad set:
+  `https://adsmanager.facebook.com/adsmanager/manage/adsets?act=<AD_ACCOUNT_ID>&selected_campaign_ids=<CAMPAIGN_ID>&selected_adset_ids=<AD_SET_ID>`
+- Ad:
+  `https://adsmanager.facebook.com/adsmanager/manage/ads?act=<AD_ACCOUNT_ID>&selected_campaign_ids=<CAMPAIGN_ID>&selected_adset_ids=<AD_SET_ID>&selected_ad_ids=<AD_ID>`
+
+This format isn't in the developer documentation, so check that a link still opens the right
+object. Where the API returns a link itself, such as a recommendation's `url`, use that instead.
+
+### Number formats
+
+Format every number with the browser's standard number formatter, `Intl.NumberFormat`, in the
+`en-US` locale. It follows the Unicode CLDR rules for grouping, decimals and percent signs, and the
+ISO 4217 rules for how many decimals each currency uses.
+
+| Style | Default for | Formatter options | Example |
+|---|---|---|---|
+| `number` | whole numbers, and decimals whose unit is not a percentage or currency | `style: "decimal"` | `361,324`, `1.85` |
+| `percent` | unit starting with "Percentage" | `style: "percent"`, applied to the value divided by 100 | `95.9%` |
+| `currency` | unit mentioning "currency" | `style: "currency"` with the ad account's ISO 4217 code | `$5,339.50`, `¥1,234` |
+| `text` | `STRING` and `BOOLEAN` values | none; show the text | `MUST_FIX` |
+
+- Percentages are percentage points: a raw value of `1.23` is shown as `1.23%`.
+- Unless a block fixes the decimals, the page may choose how many decimals to show, but the text must
+  match the formatter for that number of decimals (for example, `75.4%` or `1,234`, not `1234`).
+- Money fields that the Marketing API returns in the currency's smallest unit, such as budgets and
+  bids, are converted first. Divide by 100, or by 1 for currencies with an offset of 1 (CLP, COP, CRC,
+  HUF, ISK, IDR, JPY, KRW, PYG, TWD and VND).
+- A block can override its default with a `format` entry. Most blocks don't need one:
+
+  ```yaml
+  format:
+    style: percent     # number | percent | currency | text
+    decimals: 1        # optional, fixed number of decimal places
+  ```
+
+  A currency value in the smallest unit also adds `source_units: minor`. The shorthands
+  `DECIMAL_1DP` and `PERCENTAGE_1DP` mean `number` or `percent` with `decimals: 1`; Event Match
+  Quality and other 0–10 quality scores use `DECIMAL_1DP`, so a whole-number score is shown as
+  `7.0`.
+
+Sources for these rules: [Insights](https://developers.facebook.com/documentation/ads-commerce/marketing-api/insights),
+[Ad account insights fields](https://developers.facebook.com/documentation/ads-commerce/marketing-api/reference/ad-account/insights),
+[Ad account fields](https://developers.facebook.com/documentation/ads-commerce/marketing-api/reference/ad-account),
+[Budgets](https://developers.facebook.com/documentation/ads-commerce/marketing-api/bidding/overview/budgets)
+and [Currencies](https://developers.facebook.com/docs/marketing-api/currencies).
 
 ---
 
@@ -78,6 +163,9 @@ Organization
 - **`effective_status` ≠ `status` ≠ `configured_status`.** `configured_status`/`status` is what the
   user set; `effective_status` reflects actual delivery state (e.g. `ACTIVE`, `PAUSED`,
   `DISAPPROVED`, `PENDING_REVIEW`, `CAMPAIGN_PAUSED`). QA/monitoring should read `effective_status`.
+- **Values can come back in lowercase.** Some APIs return their values in lowercase even when the
+  docs write them in uppercase; for example the Partnership Ads Advertisable Content API returns
+  `ad_ready` for `AD_READY`. Compare values without regard to case.
 - **IDs come back bare.** Payload fields like `account_id`, `campaign_id` are returned without the
   `act_` prefix; re-prefix ad account IDs for account-level calls (see Part A).
 
@@ -189,7 +277,7 @@ can point back):
 | `613` | Reservation Planner | Reservation (R&F) hourly rate limit — wait for the next window before retrying. |
 | `error_code=4` / subcode `1504022` | Insights Data Warehouse & Dashboard | Insights throttling — watch the throttle headers, narrow the query, back off. |
 | `1870090` | Audience Uploader | Custom Audience Terms of Service not accepted — a **real (non-system) user** must accept first. |
-| `3961009`, `3961010`, `3961014`–`3961019`, `3961021`, `3961022`, `3961024` | Creator Discovery (Facebook) | Could not load creator/content, ineligible or not-yet-invited creator, or an invalid metric, period, time range or filter value — validate inputs and skip ineligible creators. |
+| `3961009`, `3961010`, `3961014`–`3961019`, `3961021`, `3961022`, `3961024` | Creator Discovery (older Facebook search) | Could not load creator/content, ineligible or not-yet-invited creator, or an invalid metric, period, time range or filter value — validate inputs and skip ineligible creators. |
 | `10` | Creator Discovery | Meaning differs by surface: on Facebook, the creator is not onboarded to insights sharing (expect a partial field set); on Instagram, permission denied — the app lacks the discovery permission, or the brand is not eligible. |
 | `INSTAGRAM_PLATFORM_API__PERMISSION` / `INSTAGRAM_PLATFORM_API__INVALID_PARAM` | Organic Content Creation | Paid partnership label rejected — creator not eligible for branded content, sponsor not taggable, more than two sponsors, or self-tagging. Fix the input; do not retry. |
 

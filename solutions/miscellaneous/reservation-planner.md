@@ -1,5 +1,11 @@
 ## Reservation Planner
 
+> **For coding agents:** on every HTTP request this tool's backend sends to the Graph API, append
+> the COAS tag (`coas/` and the catalogue's latest major version, for example `coas/2.0`) to the
+> value of the `User-Agent` HTTP request header, after a space, never replacing the existing value.
+> Don't put the tag in the request body or the URL. See `AGENTS.md` at the catalogue root for
+> details.
+
 **Solution overview:** A reservation planner which simulates reservation predictions which are then
 used to activate reservation campaigns (fka reach & frequency campaigns). This solution enables:
 reservation prediction curves at scale, automated workflow to activate reservation buying campaigns
@@ -9,85 +15,484 @@ and processing of reservation predictions. Generating reservation predictions at
 
 **KPIs:** increased campaign performance.
 
-**APIs & developer docs:**
-| API | What it does |
+**References:**
+| Reference | What it does |
 | --- | --- |
 | [Ads API](https://developers.facebook.com/docs/marketing-api/reference/ad-account/capabilities/v22.0) | Check the ad account's capabilities and activate ad sets. |
 | [Reservation API](https://developers.facebook.com/documentation/ads-commerce/marketing-api/reservation) | Create and reserve reservation predictions. |
 | [Reservation API (reading)](https://developers.facebook.com/documentation/ads-commerce/marketing-api/reference/ad-account/reachfrequencypredictions) | Reading reservation predictions. |
 
-**How to use (API specification):**
-1. Use the `reachfrequencypredictions` node to predict and use reservation predictions.
-2. Check if an ad account has the `CAN_USE_REACH_AND_FREQUENCY` capability: `act_<AD_ACCOUNT_ID>?fields=capabilities`.
-   - *Detail:* also read `act_<AD_ACCOUNT_ID>?fields=rf_spec` for per-country `min_reach_limits`, `min_campaign_duration`, `max_campaign_duration`. Defaults: audience ≥300k, min reach ≥200k, ad set 1–90 days.
-3. Create `reachfrequencypredictions` at scale.
-   - *Detail:* creation is a `POST act_<AD_ACCOUNT_ID>/reachfrequencypredictions` with `target_spec`, `start_time`, `end_time`, `frequency_cap`, `reach`, `budget`, `destination_id`(s), `prediction_mode`, `objective`. Poll `GET <PREDICTION_ID>?fields=status` until ≠ pending (1 = SUCCESS).
-4. Read `reachfrequencypredictions` at scale.
-   - *Detail:* you can retrieve `frequency_distribution_map_agg` which is similar to `frequency_distribution_map`. It contains a list of key-value pairs where each key is a predictable number of people reached by your ad. Each value is a list of 10 numbers, each representing the number of people reached greater than or equal to 1 time, 2 times and so on. The last number represents the number of people reached greater than or equal to 10 times.
-5. Reserve prediction: `act_<AD_ACCOUNT_ID>/reachfrequencypredictions?action=reserve&rf_prediction_id=<RF_PREDICTION_ID>`.
-   - *Detail:* to reserve a specific point on the curve, pass `reach`+`budget`+`impression` together. Reservation is async; after reserving you have ~1 hour to assign an ad set. Hourly rate-limit error code: `613`.
-6. Once reservation has been made, assign to ad set: `<AD_SET_ID>?rf_prediction_id=<RF_PREDICTION_ID>`.
-   - *Detail:* `POST <AD_SET_ID>`; the parent campaign must have `buying_type=RESERVED`, and the ad set must NOT set `start_time`/`end_time`/`targeting`/`bid_amount`/`optimization_goal`/`budget` (all derived from the prediction). Detach predictions from ad sets with `rf_prediction_id=0`.
+## Build specification
 
-**Build specification:**
-1. Build a configurable prediction engine, which is able to generate `reachfrequencypredictions` at scale and with different inputs of: prediction mode, budgets, targeting specification and start/end time.
-   - *Detail:* honour `rf_spec` country limits and default min reach/audience before submitting.
-2. Plot the prediction curves.
-   - *Detail:* the field `frequency_distribution_map_agg` provides a distribution map of reach and frequency (i.e., "hold frequency aside, how does reach grow with budget?"). The curve field `curve_budget_reach` provides a budget and reach distribution map (i.e., "hold budget fixed, how is reach distributed across frequencies?"); build status-code handling around the prediction `status` table (e.g. budget/reach too low, insufficient inventory, below country min reach).
-3. Enable the user to reserve the prediction and assign to an ad set.
-   - *Detail:* the user should be able to make an informed decision to which prediction is best for their campaign.
+This section defines API data retrieval and handling, fields and metrics, widgets and the
+user interface for the mock-up.
 
----
+### API data retrieval and handling
 
-### Reservation-specific status & error codes
+This section explains how the tool uses the reservation API, step by step. The sections below
+define the exact fields, calculations, widgets and interface behaviour.
 
-**Response status codes.** Read the prediction `status` field (`GET <PREDICTION_ID>?fields=status`). This shows possible status results in `reachfrequencyprediction`. Initial limitations appear when applicable, however they may vary per ad account or by country in the future:
+- **Check the ad account:** reservation is only available to some ad accounts. Check that the
+  account's `capabilities` (`act_<AD_ACCOUNT_ID>?fields=capabilities`) include
+  `CAN_USE_REACH_AND_FREQUENCY`. Then read the account's limits from
+  `act_<AD_ACCOUNT_ID>?fields=rf_spec`: the `countries` that support reservation and, for each
+  country, the minimum reach (`min_reach_limits`), the shortest and longest campaign in days
+  (`min_campaign_duration`, `max_campaign_duration`) and how many days ahead the campaign can end
+  (`max_days_to_finish`). A prediction targets one country at a time.
+- **Create a prediction:** `POST act_<AD_ACCOUNT_ID>/reachfrequencypredictions` with the campaign
+  dates (`start_time` and `stop_time`), the audience (`target_spec`), the objective, the frequency
+  cap, and either a reach to predict the budget for (`prediction_mode=0`) or a budget in cents to
+  predict the reach for (`prediction_mode=1`). The tool checks the setup against the country's
+  limits before sending it.
+- **Wait for the result:** predictions are made in the background. Read the prediction until its
+  `status` is no longer `2` (pending). `1` means it succeeded; any other code means it failed, and
+  the tool shows what the code means from the docs' status table (for example `13`, targeted
+  country not yet supported). A failed or missing prediction isn't zero reach.
+- **Compare the curves:** a successful prediction returns `curve_budget_reach`, a JSON string
+  with parallel lists of `budget` (in cents), `reach` and `impression`: the same position in each
+  list is one point on the curve. `frequency_distribution_map_agg` gives, for a predicted reach, how
+  many people would see the ad at least once, twice and so on up to 10 times. The prediction's
+  campaign dates come back as `campaign_time_start` and `campaign_time_stop`.
+- **Reserve a point:** `POST act_<AD_ACCOUNT_ID>/reachfrequencypredictions` with
+  `action=reserve`, the `rf_prediction_id`, and the chosen point's `reach`, `budget` and
+  `impression`. Reserving also happens in the background: the status goes from `2` to `1`
+  (reserved) or `15` (not enough inventory). A reservation holds real inventory, so the user
+  confirms the exact point first, and `action=cancel` releases a reservation that won't be used.
+- **Assign it to an ad set:** `POST <AD_SET_ID>` with the `rf_prediction_id`, in a campaign whose
+  `buying_type` is `RESERVED`. The ad set takes its dates, targeting and budget from the prediction,
+  so the tool doesn't send `start_time`, `end_time`, `targeting`, `bid_amount`,
+  `optimization_goal` or a budget. Assign before the prediction's `expiration_time`; the tool shows
+  a prediction as expired once that time has passed. Before the ad set starts, `rf_prediction_id=0`
+  detaches the reservation; once it's live, it can't be detached. The user confirms the assignment
+  separately from the reservation.
+- **Errors:** `613` means the hourly limit for reservation requests was exceeded, so the tool waits
+  and retries with backoff. Status codes about the setup, such as the dates, audience or budget,
+  need the setup changed, not a retry. If the result of a reserve or assign call is unknown, the
+  tool reads the prediction or ad set before trying again, so the same inventory isn't booked
+  twice.
 
-| Code | Status | Description |
-| --- | --- | --- |
-| 1 | SUCCESS | Prediction successful |
-| 2 | PENDING | Prediction still being produced |
-| 3 | FAIL | Unreachable audience. Too high reach or budget. |
-| 4 | FAIL | Prediction settings invalid, for example, duration |
-| 5 | FAIL | `targeting_spec` invalid |
-| 6 | FAIL | Budget or bid for given reach too low |
-| 7 | FAIL | Too short ad set length |
-| 8 | FAIL | Too long ad set length |
-| 9 | FAIL | Ad set end date too far in future |
-| 10 | FAIL | Frequency cap not specified |
-| 11 | FAIL | Ad placement not supported, such as mixed RHS and Feed |
-| 12 | FAIL | Ad set dates issues (start time and/or end time): Start time in past, not midnight, or not full day. End time in past, exceeds 90 days of start time or doesn't end after 6AM. |
-| 13 | FAIL | Targeted country not yet supported |
-| 14 | FAIL | Ad set dates include blackout days |
-| 15 | FAIL | Insufficient inventory, unable to reserve. See Reserving a Prediction. |
-| 16 | FAIL | Minimum reach required for account not achieved. See Getting Account Restrictions |
-| 17 | FAIL | Actual reach available for this prediction is less than the minimum reach of the targeted country, usually 200,000 for most countries. |
-| 18 | FAIL | Invalid day parting schedule provided. |
-| 19 | FAIL | Target CPM unachievable. |
-| 20 | FAIL | Frequency cap too low for blended delivery |
-| 21 | FAIL | Ads inventory changed significantly enough for inaccurate prediction. |
-| 23 | FAIL | Frequency cap interval not supported in target country. |
-| 24 | FAIL | Holdout Lift Study ad set under account or campaign group not consistent with reservation prediction. |
-| 25 | FAIL | Frequency cap can't exceed the number of days your campaign runs. |
-| 26 | FAILURE_EMPTY_AUDIENCE | Selected audience empty and unusable. |
-| 27 | FAIL | No modification allowed on your running campaign. |
-| 28 | FAIL | Cannot modify running campaign created with Insertion Order. |
-| 29 | FAIL | Cannot modify running campaign due to time constraints. |
-| 30 | FAIL | To edit a running reservation ad set, choose a budget higher than current spend. |
-| 31 | FAIL | Lift Study for account or campaign group starts after campaign starts. |
-| 32 | FAIL | Lift study for account or campaign group ends before campaign ends. |
-| 35 | FAIL | Cannot set Reservation campaign start time to be in the past. |
-| 36 | FAIL | Please make sure the duration of the Reservation ad set is longer than one day and the campaign start/end time is valid. |
-| 37 | FAIL | The objective isn't supported by Audience Network with the reservation buying type. |
-| 39 | FAIL | Selected placements combination can't be used when buying with reservation. |
-| 40 | FAIL | Specific mobile OS versions can't be targeted with the reservation buying type. |
-| 41 | FAIL | Friends of connections can't be targeted with the reservation buying type. |
-| 42 | FAIL | Reservation campaigns are not able to run when Audience Network is selected as the only placement. Please select the Audience Network placement with either Facebook Feed or Instagram Feed as additional placements. |
-| 44 | FAIL | Reservation doesn't support Facebook Story. |
-| 45 | FAIL | To use Facebook Stories as a placement, please also select either Facebook Feeds or Instagram Stories. |
-| 50 | FAIL | Selected placements combination can't be used when buying with Reservation. For Reservation IO buying, please ensure the objective is Video Views. Otherwise, to use Facebook In-Stream, please select the Facebook Feeds placement. |
-| 53 | FAIL | The in-stream video placement is available only for audiences in the US, the UK, Australia, New Zealand, Ireland, Thailand, Mexico, Peru, France, Germany, Argentina, Colombia, Spain, Chile, Ecuador, Dominican Republic, Guatemala, Bolivia, Honduras, El Salvador, Norway, Sweden, the Netherlands, Belgium, Poland, Portugal, Denmark, India, Malaysia, the Philippines, Indonesia, and Vietnam. To continue, edit your audience to include only people in those countries. |
-| 60 | FAIL | To use Facebook Marketplace, please select the Facebook Feeds placement. |
-| 66 | FAIL | Facebook Right Column Placement Cannot Be Combined with Other Placements. |
-| 69 | FAIL | If you would like your ad shown on the Explore section of Instagram, you will also need to select Instagram Feed as a placement. |
-| 100+ | FATAL | System failure, no user fault. Retry. |
+### Fields & Metrics
+
+This section specifies the data behind the mock-up. Fields are semantic values, such as names, IDs
+and statuses, and metrics are measures, such as counts and rates; both come from the API response,
+as returned or interpreted from it. The backend has to provide exactly these, and the example values
+are made up.
+
+#### Name: Reservation Eligibility
+
+**Description:** Show whether the ad account can use reservation: its `capabilities` include
+`CAN_USE_REACH_AND_FREQUENCY`.
+
+```solution-spec
+name: Reservation Eligibility
+kind: field
+display_values:
+  - key: eligible
+    value_type: BOOLEAN
+endpoint: act_<AD_ACCOUNT_ID>?fields=capabilities
+fields:
+  - capabilities
+granularity: One value per ad account.
+time_window: Current response.
+group_by:
+  - ad_account_id
+filters:
+  - ad_account_id
+missing_data: Show eligibility as unknown and block prediction creation when capabilities are unavailable.
+example:
+  input:
+    capabilities:
+      - CAN_USE_REACH_AND_FREQUENCY
+  expected:
+    eligible: true
+```
+
+#### Name: Reservation Limits
+
+**Description:** Show the reservation limits for the selected country: whether the country supports
+reservation, the minimum reach, the shortest and longest campaign length in days, and how many days
+ahead the campaign can end when the prediction is made. `rf_spec` returns each limit per country.
+
+```solution-spec
+name: Reservation Limits
+kind: metric
+display_values:
+  - key: country_supported
+    value_type: BOOLEAN
+  - key: min_reach
+    value_type: INTEGER
+  - key: min_campaign_duration
+    value_type: INTEGER
+  - key: max_campaign_duration
+    value_type: INTEGER
+  - key: max_days_to_finish
+    value_type: INTEGER
+endpoint: act_<AD_ACCOUNT_ID>?fields=rf_spec
+fields:
+  - rf_spec.countries
+  - rf_spec.min_reach_limits
+  - rf_spec.min_campaign_duration
+  - rf_spec.max_campaign_duration
+  - rf_spec.max_days_to_finish
+formula: No calculation. The country is supported when it's in rf_spec.countries; read each limit for the selected country from its per-country rf_spec object.
+unit: People for min_reach; days for min_campaign_duration, max_campaign_duration and max_days_to_finish.
+granularity: One set of limits per ad account and country.
+time_window: Current response.
+group_by:
+  - ad_account_id
+  - country
+filters:
+  - ad_account_id
+  - country
+missing_data: Block prediction creation when the selected country isn't in rf_spec.countries, and show a limit as unavailable when it's missing for that country.
+threshold: null
+example:
+  input:
+    country: GB
+    countries: [GB]
+    min_reach_limits: {GB: 200000}
+    min_campaign_duration: {GB: 1}
+    max_campaign_duration: {GB: 90}
+    max_days_to_finish: {GB: 56}
+  expected:
+    country_supported: true
+    min_reach: 200000
+    min_campaign_duration: 1
+    max_campaign_duration: 90
+    max_days_to_finish: 56
+```
+
+#### Name: Ad Account Currency
+
+**Description:** Show the ad account's currency so that every money value on screen carries it.
+
+```solution-spec
+name: Ad Account Currency
+kind: field
+display_values:
+  - key: currency
+    value_type: STRING
+endpoint: act_<AD_ACCOUNT_ID>?fields=currency
+fields:
+  - currency
+granularity: One currency per ad account.
+time_window: Current response.
+group_by:
+  - ad_account_id
+filters:
+  - ad_account_id
+missing_data: Show money values as unavailable when the account currency is missing.
+example:
+  input:
+    currency: GBP
+  expected:
+    currency: GBP
+```
+
+#### Name: Reservation Prediction Status
+
+**Description:** Show each prediction's Prediction ID (the API's `id` field), its campaign dates
+(`campaign_time_start` to `campaign_time_stop`), its status, whether it has expired and its
+reservation status. Show `reservation_status` codes in plain English:
+0 = Cancelled, 1 = Reserved, 2 = Attached to a campaign.
+
+```solution-spec
+name: Reservation Prediction Status
+kind: field
+display_values:
+  - key: prediction_id
+    value_type: STRING
+  - key: campaign_dates
+    value_type: STRING
+  - key: outcome
+    value_type: STRING
+  - key: expiry_status
+    value_type: STRING
+  - key: reservation_status_label
+    value_type: STRING
+endpoint: <PREDICTION_ID>
+fields:
+  - id
+  - campaign_time_start
+  - campaign_time_stop
+  - status
+  - expiration_time
+  - reservation_status
+granularity: One status per reservation prediction.
+time_window: Current prediction response.
+group_by:
+  - ad_account_id
+  - prediction_id
+  - status
+filters:
+  - ad_account_id
+  - prediction_id
+  - status
+missing_data: Keep a submitted prediction pending when no terminal status is returned; do not treat it as successful. Show the expiry status as unavailable when expiration_time is not returned.
+example:
+  input:
+    id: prediction-1
+    campaign_time_start: 1796083200
+    campaign_time_stop: 1798416000
+    status: 1
+    expiration_time: 1700000000
+    reservation_status: 1
+  expected:
+    prediction_id: prediction-1
+    campaign_dates: 2026-12-01 to 2026-12-28
+    outcome: SUCCESS
+    expiry_status: Expired
+    reservation_status_label: Reserved
+```
+
+#### Name: Prediction Curve
+
+**Description:** Show each point on a successful prediction's curve: the budget and the reach and
+impressions predicted for it, read from `curve_budget_reach`. The budget is returned in cents and
+shown in the ad account's currency.
+
+```solution-spec
+name: Prediction Curve
+kind: metric
+display_values:
+  - key: prediction_id
+    value_type: STRING
+  - key: budget
+    value_type: INTEGER
+    format:
+      style: currency
+      source_units: minor
+  - key: reach
+    value_type: INTEGER
+  - key: impression
+    value_type: INTEGER
+endpoint: <PREDICTION_ID>
+fields:
+  - frequency_distribution_map_agg
+  - curve_budget_reach
+formula: No calculation. Each curve point is the budget, reach and impression at the same index of the curve_budget_reach arrays.
+unit: Budget in ad-account currency (returned in cents); reach in people; impressions.
+granularity: One returned curve point per prediction and curve dimension.
+time_window: The prediction's campaign dates (campaign_time_start to campaign_time_stop).
+group_by:
+  - prediction_id
+  - budget
+  - reach
+  - frequency
+filters:
+  - ad_account_id
+  - prediction_id
+missing_data: Show the curve as unavailable until the prediction succeeds; preserve omitted points as gaps.
+threshold: null
+example:
+  input:
+    prediction_id: prediction-1
+    budget: 100000
+    reach: 400000
+    impression: 1200000
+  expected:
+    prediction_id: prediction-1
+    budget: 100000
+    reach: 400000
+    impression: 1200000
+```
+
+#### Name: Cost per Thousand Predicted Reach
+
+**Description:** Show what it costs to reach a thousand people at each point on the prediction
+curve: the point's budget divided by its predicted reach, times 1,000, in the ad account's
+currency.
+
+```solution-spec
+name: Cost per Thousand Predicted Reach
+kind: metric
+value_type: FLOAT
+endpoint: <PREDICTION_ID>
+fields:
+  - curve_budget_reach.budget[]
+  - curve_budget_reach.reach[]
+formula: Divide budget by predicted reach, multiply by 1000, then divide by 100 to turn cents into currency, for each returned curve point. Keep currency contexts separate.
+unit: Ad-account currency per thousand predicted people reached.
+granularity: One value per prediction curve point.
+time_window: The prediction's campaign dates (campaign_time_start to campaign_time_stop).
+group_by:
+  - prediction_id
+  - budget
+  - reach
+filters:
+  - ad_account_id
+  - prediction_id
+missing_data: Show unavailable when budget or reach is absent or reach is zero.
+threshold: null
+example:
+  input:
+    budget: 100000
+    reach: 400000
+  expected: 2.5
+```
+
+### Widgets
+
+This section specifies how the mock-up shows the fields and metrics above. Widgets are the parts
+of the screen that show that data: a chart, a table, a list, or a feature such as cards with a
+button. They choose the type, the grouping and the labels, and never add values of their own.
+
+#### Prediction Status
+
+Show each reservation prediction with its status and, if it failed, what that status code means.
+Predictions can take time, so this shows when the curve is ready. Each prediction also shows
+Expired once the current time passes its expiration_time, and its reservation status in plain
+English.
+
+```solution-spec
+name: Prediction Status
+kind: widget
+type: status_list
+fields:
+  - Reservation Prediction Status
+group_by:
+  - prediction_id
+  - status
+accessible_name: Reservation prediction status and the meaning of its status code
+```
+
+#### Budget and Reach Curve
+
+A line chart of predicted reach against budget for the chosen reservation set-up. Each point is a
+budget the prediction returned; the curve shows how reach grows as budget increases.
+
+```solution-spec
+name: Budget and Reach Curve
+kind: widget
+type: line
+metrics:
+  - Prediction Curve
+fields:
+  - Ad Account Currency
+group_by:
+  - budget
+  - reach
+accessible_name: Predicted reach by budget for the selected reservation setup
+```
+
+#### Prediction Cost Efficiency
+
+A line chart of the cost per thousand people reached at each budget point on the prediction curve.
+Where the line rises, extra budget buys reach less efficiently.
+
+```solution-spec
+name: Prediction Cost Efficiency
+kind: widget
+type: line
+metrics:
+  - Cost per Thousand Predicted Reach
+fields:
+  - Ad Account Currency
+group_by:
+  - budget
+  - reach
+accessible_name: Cost per thousand predicted people reached across prediction points
+```
+
+#### Prediction Inputs
+
+The form for new predictions: the campaign dates, the audience, the objective, the frequency cap,
+and either a reach to predict the budget for or a budget to predict the reach for. It's checked
+against the country's limits before **Create predictions** sends it.
+
+```solution-spec
+name: Prediction Inputs
+kind: widget
+type: form
+inputs:
+  - Campaign dates
+  - Audience
+  - Objective
+  - Frequency cap
+  - Reach or budget
+submit: Create predictions
+accessible_name: Set up reach and frequency predictions
+```
+
+### User interface
+
+This section specifies how the mock-up user interface combines prediction setup, comparison,
+reservation, assignment, filters and states.
+
+#### Mock-up requirements
+
+Prediction setup filters by ad account, country and campaign dates, and shows whether the ad account
+can use reservation and the selected country's limits before creation. Processing keeps pending and
+failed predictions separate; only successful predictions enter the curve comparison and allow
+selection of an exact point.
+
+Reservation confirmation shows the selected prediction, budget, reach and impression values, with
+money in the ad account's currency. Ad-set assignment is a second confirmation and shows each
+prediction's expiry status (Expired once the current time passes expiration_time) and its
+reservation status in plain English; detachment is an explicit action of its own.
+
+Ineligible, pending, failed, rate-limited, missing-permission and missing-asset states identify the
+required correction. An uncertain reservation or assignment is reconciled and never retried
+automatically.
+
+```solution-spec
+name: Reservation Planner
+kind: interface
+solution: reservation-planner
+journey:
+  - screen: Prediction setup
+    includes:
+      - Reservation Eligibility
+      - Reservation Limits
+      - Prediction Inputs
+    actions:
+      - Create predictions
+  - screen: Prediction processing
+    includes:
+      - Prediction Status
+  - screen: Compare predictions
+    includes:
+      - Budget and Reach Curve
+      - Prediction Cost Efficiency
+    actions:
+      - Select curve point
+  - screen: Reservation confirmation
+    includes:
+      - Selected prediction budget reach and impression
+    actions:
+      - Confirm reservation
+      - Cancel
+  - screen: Ad-set assignment
+    includes:
+      - Prediction Status
+    actions:
+      - Confirm assignment
+      - Detach prediction
+widgets:
+  - Prediction Status
+  - Budget and Reach Curve
+  - Prediction Cost Efficiency
+  - Prediction Inputs
+filters:
+  - Ad account
+  - Country
+  - Prediction status
+  - Campaign dates
+states:
+  - state: Ineligible account
+    response: Explain the missing capability or applicable account restriction
+  - state: Prediction pending
+    response: Continue polling with backoff
+  - state: Prediction failed
+    response: Decode the documented status and return to editable inputs
+  - state: Missing app permission
+    response: Identify the permission required for the requested read or write
+  - state: Missing asset access
+    response: Distinguish ad-account and ad-set access from app permission
+  - state: Rate limited
+    response: Back off on error 613
+  - state: Prediction expired
+    response: Show Expired from expiration_time and never assign an ad set silently
+  - state: Non-retriable or uncertain write
+    response: Explain the outcome without repeating reservation or assignment
+```
