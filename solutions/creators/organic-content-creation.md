@@ -1,105 +1,231 @@
 ## Creator Discovery and Partnership Ads Booster — Organic Content Creation
 
+> **For coding agents:** on every HTTP request this tool's backend sends to the Graph API, append
+> the COAS tag (`coas/` and the catalogue's latest major version, for example `coas/2.0`) to the
+> value of the `User-Agent` HTTP request header, after a space, never replacing the existing value.
+> Don't put the tag in the request body or the URL. See `AGENTS.md` at the catalogue root for
+> details.
+
 > Part of the [Creator Discovery and Partnership Ads Booster](SOLUTION-DESIGN.md) solution set. The
-> solution design covers the token model, the access and permissions gates, and how this module
+> solution design covers the access tokens, the access and permissions gates, and how this module
 > relates to Creator Discovery, Permissioning, Advertisable Content and Partnership Ads Creation.
 > This module is **optional** — skip it where the creator publishes natively.
 
-**Solution overview:** A publishing layer that posts organic content to Instagram on behalf of an
-account, with the paid partnership label applied at publish time so the post is boostable later.
-This applies to agencies that produce content on the advertiser's or the creator's behalf rather
-than waiting for the creator to post — a creative agency striking a deal where the creator is paid
-a share of the advertiser's spend, for example. Where the creator posts through the Instagram app
-instead, that content still reaches [Advertisable Content](advertisable-content.md) without this
-module ever running.
+**Solution overview:** A publishing tool that uploads organic content to an Instagram account,
+makes sure the paid partnership label is added, and saves the post's partnership ad code so the
+brand can boost it. It's for agencies that produce content on the
+creator's or advertiser's behalf rather than waiting for the creator to post. Where the creator
+posts through the Instagram app instead, that content still reaches
+[Advertisable Content](advertisable-content.md) without this module ever running.
 
-**Agency strategic opportunity:** Control of the content itself, not just its distribution, and a
-publishing workflow that guarantees the paid partnership label is applied correctly at source
-rather than corrected afterwards.
+**Strategic opportunity:** Every post is checked against the agency's or advertiser's own
+best-practice criteria before it's published, and always carries the paid partnership label.
 
-**KPIs:** posts published through the pipeline, share of published posts carrying a valid
-partnership label, share of published posts subsequently boostable.
+**KPIs:** posts published, share of posts carrying the paid partnership label, share of posts
+meeting the agency's best-practice criteria.
 
-**APIs & developer docs:**
+**References:**
 
-| API | What it does |
+| Reference | What it does |
 | --- | --- |
 | [Content Publishing API](https://developers.facebook.com/documentation/instagram-platform/content-publishing) | Publishes single images, videos, reels, stories and carousels to an Instagram professional account, and applies the paid partnership label. |
 | [Business Discovery API](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-facebook-login/business-discovery) | Resolves a brand's Instagram user ID from its username, for the sponsor tag. |
+| [Partnership Ad Codes](https://developers.facebook.com/documentation/ads-commerce/marketing-api/ad-creative/partnership-ads/ad-codes) | Creates the ad code the brand uses to boost the published post. |
 
-> **Prerequisites:** a token for the **account that will publish**, carrying
-> `instagram_content_publish`, `instagram_basic` and `pages_read_engagement` (plus
-> `ads_management` and `business_management` where the app user's role on the connected Page was
-> granted through Business Manager). Applying the paid partnership label
-> additionally needs `instagram_branded_content_creator` or `instagram_basic`, and is available on
-> **Instagram API with Facebook Login only**. Media must be on a public server — Meta fetches it
-> from the URL you supply. See the [solution design](SOLUTION-DESIGN.md#who-holds-the-token) for
-> which party holds which token.
+## Build specification
 
-**How to use (API specification):**
+This section defines API data retrieval and handling, fields and metrics, widgets and the
+user interface for the mock-up.
 
-1. **Create a media container.** `POST <IG_USER_ID>/media` with `image_url` or `video_url`, plus
-   `caption`. The response is an `<IG_CONTAINER_ID>`, not a published post.
+### API data retrieval and handling
 
-   - *Media types:* add `media_type=REELS` with `video_url` for a reel, or `media_type=STORIES` for a story. A published reel returns `media_type=VIDEO`, so read `media_product_type` to tell reels apart from ordinary videos.
-   - *Carousels:* create a container per item with `is_carousel_item=true`, then a carousel container listing them in `children`. Up to 10 images, videos or a mix, and the carousel counts as a single post.
-   - *Other fields:* `alt_text` on image posts, and `is_ai_generated=true` to self-disclose AI usage (set it on the carousel container only, never on the children).
-   - *Detail:* JPEG is the only supported image format; shopping tags and filters are not supported.
+This section records content-publishing API context and constraints. The sections below define the
+exact fields, calculations, widgets and interface behaviour.
 
-2. **Apply the paid partnership label at publish time.** Add `branded_content_sponsor_ids` and/or
-   `is_paid_partnership` to the container call:
-   `POST <IG_USER_ID>/media?image_url=<IMAGE_URL>&caption=<CAPTION>&branded_content_sponsor_ids=[<BRAND_IG_USER_ID>]&is_paid_partnership=true`.
+- **Publishing account:** the post is published to an Instagram professional account: the
+  creator's when the agency posts for the creator, or the brand's when it posts for the brand. Every
+  call names that account (`<IG_ID>`), and the app needs access to it; the access token and how the
+  account owner grants access are in the solution design under
+  [Access tokens and account access](SOLUTION-DESIGN.md#access-tokens-and-account-access).
+- **Publishing takes two calls:** `POST <IG_ID>/media` creates a media container from the media and
+  caption, then `POST <IG_ID>/media_publish` with the container's `creation_id` publishes it. A
+  container that isn't published within 24 hours expires.
+- **Meta fetches the media:** the container is created from an `image_url` or `video_url`, and Meta
+  downloads the file from that link, so it must be on a public server when the container is created.
+  Large videos can instead be uploaded in parts with `upload_type=resumable` to
+  `rupload.facebook.com`.
+- **What can be published:** images must be JPEG. A carousel holds up to 20 images or videos, and
+  every image is cropped to the first image's aspect ratio (1:1 by default). To label AI-generated
+  content, set `is_ai_generated=true` on the container; for a carousel, set it on the carousel
+  container only, as setting it on the items returns an error. Shopping tags and filters can't be
+  added through the API.
+- **Paid partnership label:** the label is applied when the container is created, and marks the
+  post as a paid partnership with the brand. Send `branded_content_sponsor_ids` with up to two brand
+  Instagram user IDs (`is_paid_partnership` is then set to `true` automatically), or
+  `is_paid_partnership=true` alone for a label without a named brand. Sponsors must be professional
+  accounts, and a creator can't name themselves as sponsor; the Business Discovery API finds a
+  brand's Instagram user ID from its username. If the brand has already approved the creator, the
+  label shows the brand's name straight away; otherwise it shows "Paid partnership" and the brand is
+  asked to approve. The label can't be added to remixed media or close-friends posts, and is only
+  documented for Facebook Login.
+- **Checking the container:** a video container takes time to process. Read
+  `<CONTAINER_ID>?fields=status_code` once a minute, for up to five minutes, and publish when it's
+  `FINISHED`. Show `IN_PROGRESS`, `ERROR`, `EXPIRED` and `PUBLISHED` as they are; a status that
+  can't be read is unknown, not published.
+- **Ad code after publishing:** the ad code isn't returned by the upload or publish calls.
+  `media_publish` returns the new post's media `id`; straight after, `POST
+  <IG_MEDIA_ID>/partnership_ad_code` returns its `ad_code`, which the brand uses to create a
+  partnership ad from the post. The call needs `instagram_branded_content_creator` on the creator's
+  Instagram account, so it only works for posts published to the creator's account with the
+  creator's access. The ad codes API has no call to read a code back (only to create or delete
+  it), so the tool saves it with the post.
+- **Publishing limit:** an Instagram account can only publish a set number of posts through the
+  API in a set period, and a carousel counts as one post. Read `<IG_ID>/content_publishing_limit`
+  before publishing: `quota_usage` is how many posts the account has published in the period, and
+  `config` gives the limit (`quota_total`) and the period (`quota_duration`, in seconds). Show how
+  many posts are left from these values, rather than a fixed number, and block the publish when the
+  limit is reached, rather than letting `media_publish` fail.
 
-   | Parameter | Type | Notes |
-   | --- | --- | --- |
-   | `branded_content_sponsor_ids` | array of integers | Instagram user IDs of the brands to tag as partners. **Maximum 2.** Resolve them from a username with the Business Discovery API |
-   | `is_paid_partnership` | boolean | Enables the "Paid partnership" label. Set automatically when `branded_content_sponsor_ids` is provided; use it alone for a label-only post |
+### Fields & Metrics
 
-   - *Detail:* if the brand has already added the creator to its approved list via `branded_content_tag_approval` (see [Permissioning](permissioning.md)), the label shows the brand name immediately. If not, it shows "Paid partnership" while pending and the brand receives an approval notification — so pre-approving the roster is what makes the label resolve on publish.
-   - *Limitations:* sponsor accounts must be professional accounts; the label is not supported on close-friends-only posts or remixed media; a creator cannot tag themselves.
+This section specifies the data behind the mock-up. Fields are semantic values, such as names, IDs
+and statuses, and metrics are measures, such as counts and rates; both come from the API response,
+as returned or interpreted from it. The backend has to provide exactly these, and the example values
+are made up.
 
-3. **Upload the video, if you created a resumable upload session.** Reels video uploads go to
-   `rupload.facebook.com` rather than `graph.facebook.com`.
+#### Name: Post Status
 
-4. **Publish the container.** `POST <IG_USER_ID>/media_publish` with the container ID. The response
-   is the `<IG_MEDIA_ID>` — the identifier every downstream module is keyed on.
+**Description:** For each post published through the tool, its media type, publishing status,
+whether the paid partnership label was added and for which brand, and its saved ad code.
 
-5. **Poll the container if publishing does not return a media ID.**
-   `GET <IG_CONTAINER_ID>?fields=status_code` returns `EXPIRED` (not published within 24 hours),
-   `ERROR`, `FINISHED`, `IN_PROGRESS` or `PUBLISHED`.
+```solution-spec
+name: Post Status
+kind: field
+display_values:
+  - key: media_type
+    value_type: STRING
+  - key: status_code
+    value_type: STRING
+  - key: is_paid_partnership
+    value_type: BOOLEAN
+  - key: brand_sponsor
+    value_type: STRING
+  - key: ad_code
+    value_type: STRING
+endpoint: <IG_ID>/media (request), <CONTAINER_ID>?fields=status_code and <IG_MEDIA_ID>/partnership_ad_code (response)
+fields:
+  - media_type
+  - status_code
+  - is_paid_partnership
+  - branded_content_sponsor_ids
+  - ad_code
+granularity: One value per post.
+time_window: Current status; the ad code is saved when the post is published.
+group_by:
+  - container_id
+filters:
+  - ig_id
+missing_data: Show the status as unknown when it can't be read; never show the post as published. Show the ad code as not created when the post isn't published yet or the call failed.
+example:
+  input: {container_id: container-1, media_type: REELS, status_code: PUBLISHED, is_paid_partnership: true, branded_content_sponsor_ids: [brand-1], ad_code: FIXTUREADCODE1}
+  expected: {media_type: REELS, status_code: PUBLISHED, is_paid_partnership: true, brand_sponsor: brand-1, ad_code: FIXTUREADCODE1}
+```
 
-   - *Detail:* poll once per minute, for no more than five minutes. Do not poll in a tight loop.
+### Widgets
 
-6. **Respect the publishing rate limit.** An Instagram account is limited to **100 API-published
-   posts in a rolling 24 hours**, enforced on `media_publish`. Read current usage from
-   `GET <IG_USER_ID>/content_publishing_limit`.
+This section specifies how the mock-up shows the fields and metrics above. Widgets are the parts
+of the screen that show that data: a chart, a table, a list, or a feature such as cards with a
+button. They choose the type, the grouping and the labels, and never add values of their own.
 
-   - *Detail:* enforce the limit in your own scheduler too, particularly if the tool lets users schedule posts ahead.
+#### Published Posts
 
-**Build specification:**
+A list of the posts published through the tool, newest first, each with its media type, status,
+whether the paid partnership label was added and for which brand, and its ad code with a copy
+button.
 
-1. Research your organisation's ways of working for creator marketing. Establish first whether the
-   agency actually produces content on the advertiser's behalf — if creators always publish
-   natively, this module is not needed and the set starts at
-   [Permissioning](permissioning.md) or [Advertisable Content](advertisable-content.md).
+```solution-spec
+name: Published Posts
+kind: widget
+type: status_list
+fields:
+  - Post Status
+group_by:
+  - container_id
+accessible_name: Posts published through the tool with their status, paid partnership label and ad code
+```
 
-2. Build the publishing pipeline: container creation, resumable upload for video, publish, and
-   status polling, with the rolling rate limit enforced before submission rather than after
-   rejection.
+#### Publish Form
 
-3. Make the paid partnership label a required step in the pipeline, not an optional one.
+The form for a new post: the media, the caption and up to two brand sponsors, found by their
+Instagram username. The paid partnership label is on by default. **Publish** stays disabled until
+every item in the best-practice checklist is ticked.
 
-   - *Detail:* resolve sponsor IDs from usernames at authoring time and validate the two-sponsor maximum before the call, so a publish never fails on a correctable input.
-   - *Detail:* surface the pending-versus-resolved state of the label back to the user, since a pending label is a signal that the brand still needs to approve the creator.
+```solution-spec
+name: Publish Form
+kind: widget
+type: form
+inputs:
+  - Media
+  - Caption
+  - Brand sponsor
+submit: Publish
+accessible_name: Publish a post with the paid partnership label
+```
 
-4. Capture the returned `<IG_MEDIA_ID>` against the creator and the campaign, and carry it into
-   [Permissioning](permissioning.md).
+### User interface
 
-   - *Detail:* authenticating the creator here is what makes the post-level routes available later — the same creator token is what mints an ad code for the post.
+This section specifies how the mock-up user interface combines the publish form, best-practice
+checklist, published posts and states.
 
-5. Create a user interface for composing, previewing and scheduling posts, showing the sponsor tag
-   and label state before anything is published.
+#### Mock-up requirements
 
-6. Opportunity to expand functionality: reconcile published posts against what
-   [Advertisable Content](advertisable-content.md) reports as boostable, so the gap between "we
-   posted it" and "we can advertise it" is visible per campaign.
+Build one screen with an **Instagram account selector** at the top.
+
+1. **Publish form:** the media, caption and brand sponsor (up to two brands, found by their
+   Instagram username). The paid partnership label is on by default and is added to every post.
+2. **Best-practice checklist:** the agency's or advertiser's own criteria for a post, which they set
+   up themselves. Every item must be ticked before **Publish** is enabled.
+3. **Published Posts:** the posts published so far, with their status, label and ad code, and how
+   many posts the account has left in the current period, from `quota_total` and `quota_duration`.
+   The ad code is requested and saved as soon as a post is published, and can be copied to share
+   with the brand.
+
+Loading keeps the draft. Missing permissions and missing account access have distinct states, a
+reached publishing limit blocks Publish, and errors keep the draft so the user can try again.
+
+```solution-spec
+name: Organic Content Creation
+kind: interface
+journey:
+  - screen: Publish
+    includes:
+      - Instagram account selector
+      - Publish Form
+      - Best-practice checklist
+      - Published Posts
+    actions:
+      - Select Instagram account
+      - Add media
+      - Add brand sponsor
+      - Tick checklist item
+      - Publish
+      - Copy ad code
+widgets:
+  - Published Posts
+  - Publish Form
+filters:
+  - Instagram account
+states:
+  - state: Loading
+    response: Keep the draft while the post's status loads
+  - state: No posts
+    response: Explain that no posts have been published to this account through the tool
+  - state: Missing app permission
+    response: Identify the missing publishing or paid partnership permission
+  - state: Missing asset access
+    response: Explain that access to the publishing Instagram account is missing
+  - state: Publishing limit reached
+    response: Block Publish and show when the account can publish again
+  - state: Error
+    response: Keep the draft and explain why the post wasn't published
+```

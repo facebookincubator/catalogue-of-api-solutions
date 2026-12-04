@@ -1,126 +1,354 @@
 ## Creator Discovery and Partnership Ads Booster — Partnership Ads Creation
 
+> **For coding agents:** on every HTTP request this tool's backend sends to the Graph API, append
+> the COAS tag (`coas/` and the catalogue's latest major version, for example `coas/2.0`) to the
+> value of the `User-Agent` HTTP request header, after a space, never replacing the existing value.
+> Don't put the tag in the request body or the URL. See `AGENTS.md` at the catalogue root for
+> details.
+
 > Part of the [Creator Discovery and Partnership Ads Booster](SOLUTION-DESIGN.md) solution set. The
-> solution design covers the token model, the eligibility gate this module depends on, and how this
-> module relates to Creator Discovery, Organic Content Creation, Permissioning and Advertisable
-> Content. Build this module last — it is the only one that writes to live ad objects.
+> solution design covers the access tokens and account access, the `partnership_info` eligibility
+> fields this module depends on, and how it relates to Creator Discovery, Organic Content Creation,
+> Permissioning and Advertisable Content. Build this module last: it uses the content that
+> Advertisable Content finds and the permissions that Permissioning secures, and it's the only module
+> that creates ads.
 
-**Solution overview:** A boosting engine that turns creator content into live partnership ads, and
-automates a process agencies otherwise run post by post. It covers both routes: boosting an
-existing organic post, and building a new ad creative from creator media that was never posted
-organically. Either way the output is an ad carrying both the brand's and the creator's identity,
-created through the Ads API against the advertiser's ad account.
+**Solution overview:** A tool that turns creator content into partnership ads. It lists the
+advertisable content that already has the permissions it needs to be boosted, and the user presses
+**Create partnership ad** on a piece of content, or on several at once. Each ad is created paused,
+as a draft the user reviews in Ads Manager before turning it on. The user chooses the ad set and the
+header: both identities, only the first identity, or let Meta choose. The tool can also build a new
+partnership ad from creator media that was never posted, or that needs a different call to action,
+and there the user chooses whether the brand or the creator is the primary identity.
 
-**Agency strategic opportunity:** Consolidation of a manual, per-post boosting process into one
-workflow, and the campaign performance that comes from being able to act on creator content at the
-speed it is produced.
+**Strategic opportunity:** One click from boostable content to a partnership ad ready for
+review, instead of building each ad by hand in Ads Manager, so the agency can act on creator content
+at the speed it's posted.
 
-**KPIs:** campaign performance of partnership ads, content boosted per campaign, time from content
-identified to ad live.
+**KPIs:** campaign performance of partnership ads, share of boostable content turned into ads, time
+from content ready to boost to ad created.
 
-**APIs & developer docs:**
+**References:**
 
-| API | What it does |
+| Reference | What it does |
 | --- | --- |
-| [Partnership Ads API — boost an existing post](https://developers.facebook.com/documentation/ads-commerce/marketing-api/ad-creative/partnership-ads/ads-creation/boost-existing-post) | Turns an existing organic post into a partnership ad, by media ID or by ad code. |
-| [Partnership Ads API — use a new creative](https://developers.facebook.com/documentation/ads-commerce/marketing-api/ad-creative/partnership-ads/ads-creation/use-new-creative) | Builds a partnership ad from newly uploaded creative, choosing which party is the primary identity. |
-| [Ads API](https://developers.facebook.com/documentation/ads-commerce/marketing-api/reference/ad-account) | Reads and writes campaign structures. |
-| [Business Discovery API](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-facebook-login/business-discovery) | Resolves a creator's Instagram ID from their username. |
+| [Partnership Ads Advertisable Content API](https://developers.facebook.com/documentation/ads-commerce/marketing-api/ad-creative/partnership-ads/content-discovery-api) | Lists the content that's ready to boost, with its ad code where one exists. |
+| [Partnership Ads API — boost an Instagram post](https://developers.facebook.com/documentation/ads-commerce/marketing-api/ad-creative/partnership-ads/ads-creation/boost-existing-post) | Creates a partnership ad creative from an Instagram post, by media ID or by ad code. |
+| [Partnership Ads API — boost a Facebook post](https://developers.facebook.com/documentation/ads-commerce/marketing-api/ad-creative/partnership-ads/ads-creation/boost-existing-fb-post) | Creates a partnership ad creative from a Facebook post, by post ID or by ad code. |
+| [Partnership Ads API — new Instagram creative](https://developers.facebook.com/documentation/ads-commerce/marketing-api/ad-creative/partnership-ads/ads-creation/use-new-creative) | Creates a partnership ad creative from new media, with the brand or the creator as the primary identity. |
+| [Partnership Ads API — new Facebook creative](https://developers.facebook.com/documentation/ads-commerce/marketing-api/ad-creative/partnership-ads/ads-creation/new-fb-creative) | The same for Facebook. |
+| [Ads API](https://developers.facebook.com/documentation/ads-commerce/marketing-api/reference/ad-account) | Lists the ad account's ad sets and creates the paused ad. |
 
-> **Prerequisites:** an `ads_management` token on the advertiser's ad account, and content that has
-> cleared the eligibility gate — `partnership_info[].ad_eligibility == AD_READY` for the partner
-> you intend to boost, or a valid ad code. Create ad objects in `PAUSED` status by default. See the
-> [solution design](SOLUTION-DESIGN.md#eligibility-partnership_info).
+## Build specification
 
-**How to use (API specification):**
+This section defines API data retrieval and handling, fields and metrics, widgets and the
+user interface for the mock-up.
 
-### Route 1 — boost an existing post
+### API data retrieval and handling
 
-1. **Create the ad creative**, by whichever handle you hold:
+This section records partnership-ad creation API context and constraints. The sections below define
+the exact fields, calculations, widgets and interface behaviour.
 
-   - *Option 1 — by source media ID:* `act_<AD_ACCOUNT_ID>/adcreatives?source_instagram_media_id=<MEDIA_ID>`.
-   - *Option 2 — by ad code:* `POST act_<AD_ACCOUNT_ID>/adcreatives` with the code **nested inside** the `branded_content` object: `branded_content={"instagram_boost_post_access_token":"<AD_CODE>","ad_format":<AD_FORMAT>}`. It is not a top-level parameter.
+- **Content ready to boost:** the content comes from the same call as
+  [Advertisable Content](advertisable-content.md),
+  `GET <BUSINESS_ID>/partnership-ads-advertisable-content` with the brand's `ig_user_id`,
+  `fb_page_id` or both (linked to each other when both are passed), filtered to
+  `ad_eligibilities=AD_READY`. Only `content_id` comes back by default, so the call also asks for
+  `fields=content_id,platform,permalink,author,ad_usage,partnership_info`. `AD_READY` in this
+  brand's `partnership_info` entry means the permissions are in place and nothing blocks the content
+  from being boosted (see the [solution design](SOLUTION-DESIGN.md#eligibility-partnership_info)).
+  Content whose `ad_usage` is `ACTIVE` is already running in an ad, so the tool marks it rather than
+  creating a second ad without asking. Eligibility can change after the list loads, so check each
+  piece of content again with a direct lookup (`content_ids`) just before creating its ad, and skip
+  any that's no longer `AD_READY`, showing why.
+- **Creating the ad takes two calls:** first `POST act_<AD_ACCOUNT_ID>/adcreatives` builds the
+  partnership ad creative from the post, then `POST act_<AD_ACCOUNT_ID>/ads` with `name`, the
+  chosen `adset_id`, `creative={"creative_id": "<CREATIVE_ID>"}` and `status=PAUSED` creates the
+  ad. A paused ad doesn't deliver or spend; it appears in Ads Manager with the rest of the ad set
+  for the user to review and turn on. The API has no separate draft state, so paused is the draft.
+- **The creative differs by platform:** both platforms name the brand as sponsor, with
+  `facebook_branded_content={"sponsor_page_id": "<BRAND_PAGE_ID>"}` and
+  `instagram_branded_content={"sponsor_id": "<BRAND_IG_USER_ID>"}`, and set the header in
+  `branded_content`. The post itself is given differently:
+  - **Instagram:** `object_id` (the brand's Page ID) and `source_instagram_media_id` (the post's
+    `content_id`).
+  - **Facebook:** `object_story_id`, the creator's Page ID and the post ID joined by an underscore
+    (`<PAGE_ID>_<POST_ID>`).
+- **Using an ad code:** when the post's `partnership_info` entry has an `ad_code`, or the creator
+  shared one through [Permissioning](permissioning.md), the creative can be built from the code
+  instead of the post ID: `branded_content={"instagram_boost_post_access_token": "<AD_CODE>"}` for
+  Instagram or `branded_content={"facebook_boost_post_access_token": "<AD_CODE>"}` for Facebook.
+  The code carries the creator's permission for that one post, so the brand can boost it even
+  without account-level permission.
+- **Header identity:** `branded_content.ad_format` sets how many identities the ad's header shows:
+  `1` both identities (the default), `2` only the first identity, or `3` Meta chooses between one
+  and both for each person (this currently works on Instagram only). The boosting docs don't
+  describe a parameter to set which identity is first, so the tool shows the ad's identities and
+  leaves their order to the review in Ads Manager.
+- **Or a new creative from creator media:** for media that was never posted, or a different call to
+  action, the tool builds the creative from the media instead of a post:
+  - **Upload the media:** upload the image to the ad account's images, which returns an
+    `image_hash`, or upload the video through the Video API.
+  - **Find the creator:** the creator's Instagram user ID comes from Business Discovery
+    (`<IG_USER_ID>?fields=business_discovery.username(<USERNAME>)`); their Facebook Page ID comes
+    from the creator.
+  - **Create the creative:** `POST act_<AD_ACCOUNT_ID>/adcreatives` with `object_story_spec`, whose
+    `page_id` sets the primary identity (the brand's Page, or the creator's Page to make the creator
+    primary) and whose `link_data` holds the `image_hash`, `link` and `call_to_action`. The other
+    identity is the sponsor: `instagram_branded_content={"sponsor_id": "<IG_USER_ID>"}`,
+    `facebook_branded_content={"sponsor_page_id": "<PAGE_ID>"}` or both. The docs' examples always
+    send `degrees_of_freedom_spec` with `standard_enhancements`, marked as required.
+  - **Linked accounts:** if only one sponsor field is passed, the linked account on the other
+    platform is added; without a link between the Instagram and Facebook accounts, the ad doesn't
+    deliver on that platform. A creator with no Facebook Page can still be primary by passing the
+    brand's Page as `page_id`, but the ad then doesn't deliver on Facebook.
+  - **Permission:** the ad needs account-level or post-level permission to deliver. Without it, the
+    ad is created in a pending delivery state and the creator gets a permission request.
 
-2. **Set the identity parameters on the same call.** Alongside the handle, pass
-   `object_id=<BRAND_PAGE_ID>` and the identity objects:
+  The ad is then created paused, as above.
+- **Instagram video on Facebook:** to also run an Instagram video in Facebook placements, upload it
+  to the ad account with `POST act_<AD_ACCOUNT_ID>/advideos`, `source_instagram_media_id`,
+  `is_partnership_ad=true` and, where there is one, `partnership_ad_ad_code`.
+- **Permissions:** creating the ad needs `ads_management`, plus
+  `instagram_branded_content_ads_brand` for Instagram posts or
+  `facebook_branded_content_ads_brand` for Facebook posts; see the
+  [solution design](SOLUTION-DESIGN.md#access-and-permissions).
+- **Errors and timeouts:** the creative call and the ad call are separate requests, and the tool
+  checks each one's response for an error or a timeout on its own. Errors are handled as described
+  in [CONVENTIONS.md](../../CONVENTIONS.md#error-handling--common-error-codes). A timeout doesn't
+  mean the call failed: the creative or the ad may still have been made. If either call times out,
+  the tool shows a warning naming the step that timed out (creative or ad), and asks the user to
+  check Ads Manager before creating it again; it doesn't retry a timed-out call by itself. The
+  creative and ad names are the ones the user enters, so they can follow their own naming rules.
 
-   | Parameter | Purpose |
-   | --- | --- |
-   | `facebook_branded_content={"sponsor_page_id":…}` | The Facebook identity of the partner |
-   | `instagram_branded_content={"sponsor_id":…}` | The Instagram identity of the partner |
-   | `branded_content={"ad_format":1\|2\|3}` | `1` **(default)** renders both identities, `2` renders only the first identity provided, `3` lets the system auto-optimise |
+### Fields & Metrics
 
-   - *Detail:* the ad code, where one is used, also lives inside the `branded_content` object.
-   - *Detail:* choose `ad_format` per the campaign's identity strategy — this is the setting that decides whose name the ad runs under, so make it an explicit product decision rather than letting it fall through to `1`.
+This section specifies the data behind the mock-up. Fields are semantic values, such as names, IDs
+and statuses, and metrics are measures, such as counts and rates; both come from the API response,
+as returned or interpreted from it. The backend has to provide exactly these, and the example values
+are made up.
 
-3. **Handle the Instagram-video-to-Facebook edge case.** Boosting video media can fail with the
-   error *"Instagram Video Must Be Uploaded To Facebook"*. Where you hold the ad code, post to
-   `act_<AD_ACCOUNT_ID>/advideos` with `partnership_ad_ad_code` — the numeric ad code — to upload
-   the asset to the Facebook video ad library without needing source file information. The response
-   is a video ID to build the creative from.
+#### Name: Content Ready to Boost
 
-   - *Detail:* `is_partnership_ad=true` is optional, and flags the upload as a partnership ad. Without an ad code there is no workaround: fall back to the standard ad videos flow.
+**Description:** For each piece of content that's ready to boost, the post, the creator, the
+platform, its ad code where one exists, and whether it's already running in an ad.
 
-### Route 2 — build a new ad creative
+```solution-spec
+name: Content Ready to Boost
+kind: field
+display_values:
+  - key: content_id
+    value_type: STRING
+  - key: platform
+    value_type: STRING
+  - key: permalink
+    value_type: STRING
+  - key: creator
+    value_type: STRING
+  - key: ad_code
+    value_type: STRING
+  - key: ad_usage
+    value_type: STRING
+endpoint: <BUSINESS_ID>/partnership-ads-advertisable-content?ig_user_id=<IG_USER_ID>&fb_page_id=<PAGE_ID>&ad_eligibilities=AD_READY&fields=content_id,platform,permalink,author,ad_usage,partnership_info
+fields:
+  - data[].content_id
+  - data[].platform
+  - data[].permalink
+  - data[].author.display_name
+  - data[].ad_usage
+  - data[].partnership_info[].tagged_partner
+  - data[].partnership_info[].ad_eligibility
+  - data[].partnership_info[].ad_code
+granularity: One value per piece of content that's AD_READY for this brand.
+time_window: Current response, checked again just before each ad is created.
+group_by:
+  - content_id
+filters:
+  - platform_types
+  - ad_usages
+missing_data: Leave out content whose entry for this brand can't be read; show no ad code when none is returned.
+example:
+  input: {content_id: "17900000000000001", platform: instagram, permalink: "https://www.instagram.com/reel/fixture1/", author: {display_name: fixture_creator}, ad_usage: never_used, partnership_info: [{tagged_partner: {display_name: Fixture Outdoor Co}, ad_eligibility: ad_ready, ad_code: null}]}
+  expected: {content_id: "17900000000000001", platform: instagram, permalink: "https://www.instagram.com/reel/fixture1/", creator: fixture_creator, ad_code: "", ad_usage: never_used}
+```
 
-4. **Upload the media.** Images through the
-   [ad image](https://developers.facebook.com/documentation/ads-commerce/marketing-api/reference/ad-image)
-   endpoint, videos through the Video API publishing flow. Format, size and design requirements
-   depend on the ad type.
+#### Name: Created Partnership Ad
 
-5. **Resolve the creator's Instagram ID** from their username with the Business Discovery API:
-   `<IG_USER_ID>?fields=business_discovery.username(<CREATOR_USERNAME>)`.
+**Description:** For each ad the tool creates, the content it came from, the ad set, the header
+setting the tool sent, the new ad's ID and its status, which is always paused until the user turns
+it on in Ads Manager.
 
-   - *Detail:* run the query against your own Instagram business account ID, passing the creator's username as the parameter — not against the creator's account.
+```solution-spec
+name: Created Partnership Ad
+kind: field
+display_values:
+  - key: content_id
+    value_type: STRING
+  - key: adset_id
+    value_type: STRING
+  - key: header
+    value_type: STRING
+  - key: ad_id
+    value_type: STRING
+  - key: status
+    value_type: STRING
+endpoint: act_<AD_ACCOUNT_ID>/ads (response) and <AD_ID>?fields=status
+fields:
+  - id
+  - status
+granularity: One value per ad created.
+time_window: The latest creation.
+group_by:
+  - content_id
+filters:
+  - ad_account_id
+  - adset_id
+missing_data: When the creative or ad call times out, show a warning naming the step that timed out and ask the user to check Ads Manager before creating it again; don't retry it automatically.
+example:
+  input: {content_id: "17900000000000001", adset_id: "120200000000101", ad_format: 1, id: "120200000002001", status: PAUSED}
+  expected: {content_id: "17900000000000001", adset_id: "120200000000101", header: Both identities, ad_id: "120200000002001", status: PAUSED}
+```
 
-6. **Create the creative with the brand as primary identity.**
-   `POST act_<AD_ACCOUNT_ID>/adcreatives` with `page_id` set to the **brand's** Facebook Page ID,
-   and the creator as secondary identity via `sponsor_id` (Instagram), `sponsor_page_id` (Facebook)
-   or both.
+### Widgets
 
-   - *Detail:* `degrees_of_freedom_spec.creative_features_spec` must be passed.
-   - *Detail:* supplying only one of `sponsor_id` or `sponsor_page_id` auto-links the other. Where there is no hard link between the creator's Instagram and Facebook accounts, the ad will not deliver on the unlinked platform.
+This section specifies how the mock-up shows the fields and metrics above. Widgets are the parts
+of the screen that show that data: a chart, a table, a list, or a feature such as cards with a
+button. They choose the type, the grouping and the labels, and never add values of their own.
 
-7. **Or create it with the creator as primary identity.** The same call with `page_id` set to the
-   **creator's** Facebook Page ID.
+#### Ready to Boost
 
-   - *Detail:* the Instagram user ID is derived automatically from the Page ID passed in `object_story_spec`.
-   - *Detail:* if the creator has no Facebook Page you can pass your own Page ID, but the ad will not deliver on Facebook.
+A list of content cards, one per piece of content that's ready to boost. Each card shows the
+content (from its permalink), the creator, the platform, whether it has an ad code, a note when
+it's already running in an ad, a tick box, and a **Create partnership ad** button.
 
-### Both routes
+```solution-spec
+name: Ready to Boost
+kind: widget
+type: status_list
+fields:
+  - Content Ready to Boost
+group_by:
+  - content_id
+accessible_name: Content ready to boost as partnership ads, each with a create button
+```
 
-8. **Create the ad.** `POST act_<AD_ACCOUNT_ID>/ads` with `name`, `adset_id`,
-   `creative={"creative_id":…}` and `status=PAUSED`. The response is the ad ID, which is what you
-   later publish.
+#### New Creative Form
 
-> *Note:* the above specification is illustrative. The boosting process can be extensive and
-> requires assessment against your organisation's ways of working.
+The form for a partnership ad built from new creator media: the creator (their Instagram username
+or Facebook Page), the image or video, the primary identity (the brand or the creator), the link
+and the call to action. It uses the ad account and ad set from Ad setup.
 
-**Build specification:**
+```solution-spec
+name: New Creative Form
+kind: widget
+type: form
+inputs:
+  - Creator
+  - Image or video
+  - Primary identity
+  - Link
+  - Call to action
+submit: Create from new creative
+accessible_name: Create a partnership ad from new creator media
+```
 
-1. Research your organisation's ways of working for creator marketing, and in particular who signs
-   off spend against creator content today.
+#### Created Ads
 
-2. Build the boosting engine to consume the `AD_READY` queue from
-   [Advertisable Content](advertisable-content.md) directly, so eligibility is never re-derived at
-   creation time.
+A table of the ads the tool has created: the content (or New creative), the ad set, the header, the
+ad ID, and its paused status, with a link to the ad in Ads Manager to review it and turn it on,
+built from the ad account, ad set and ad IDs and the ad set's `campaign_id` (see
+[CONVENTIONS.md](../../CONVENTIONS.md#ads-manager-links)).
 
-   - *Detail:* re-check `partnership_info[].ad_eligibility` and the partner's `permission_status` immediately before creating, and use `ad_usage` to avoid re-boosting content that is already `ACTIVE`.
+```solution-spec
+name: Created Ads
+kind: widget
+type: table
+fields:
+  - Created Partnership Ad
+group_by:
+  - content_id
+accessible_name: Partnership ads created in paused status, with their ad set, header and a link to review them in Ads Manager
+```
 
-3. Support both routes behind one interface. Which route applies is a property of the content — an
-   existing organic post versus creative that has never been posted — and the user should not have
-   to know which endpoint that implies.
+### User interface
 
-4. Make identity an explicit choice. Surface the `ad_format` decision and the primary-identity
-   choice in the workflow, with the delivery consequences of an unlinked creator account shown
-   before submission rather than discovered in delivery.
+This section specifies how the mock-up user interface combines the ad setup, the content cards, the
+created ads and states.
 
-5. Put a human approval gate in front of creation. This module spends client budget and publishes
-   in the advertiser's and the creator's names — create everything `PAUSED` and require an
-   explicit launch.
+#### Mock-up requirements
 
-6. Create a user interface that runs the whole flow self-serve: pick the content, pick the identity
-   strategy, choose the ad set, review, then launch.
+Build one screen.
 
-7. Opportunity to expand functionality: measure partnership ads against business-as-usual campaigns
-   for the same advertiser, so the value of the creator content is evidenced rather than assumed.
+1. **Ad setup** at the top: the **ad account**, the **brand** (its Instagram account or Page), the
+   **ad set** the ads go into, and the **header**: both identities, first identity only, or let
+   Meta choose (Instagram only).
+2. **Ready to Boost** underneath: the content cards. The user presses **Create partnership ad** on
+   one card, or ticks several and presses **Create partnership ads** for all of them. The mock-up
+   runs offline, so each card shows a placeholder labelled with the post's permalink instead of
+   loading the post.
+3. A **confirmation** names the ad set, the header and the content, and says the ads will be
+   created paused for review in Ads Manager. Nothing is created until the user confirms.
+4. **New Creative Form** beside the cards, for a partnership ad from creator media that was never
+   posted: the creator, the media, whether the brand or the creator is the primary identity, the
+   link and the call to action. It uses the same confirmation, and says when the ad will wait for
+   the creator's permission before it can deliver.
+5. **Created Ads** at the bottom: each new ad with its ID, paused status and a link to review it in
+   Ads Manager.
+
+Loading keeps the ad setup and ticked content. No content ready to boost, content that's no longer
+ready, some ads failing in a batch, missing permissions and missing account access each have their
+own state, and a timed-out creative or ad call shows a warning before the user can create again.
+
+```solution-spec
+name: Partnership Ads Creation
+kind: interface
+journey:
+  - screen: Create partnership ads
+    includes:
+      - Ad setup
+      - Ready to Boost
+      - New Creative Form
+      - Confirmation
+      - Created Ads
+    actions:
+      - Select ad account
+      - Select brand
+      - Select ad set
+      - Choose header
+      - Tick content
+      - Create partnership ad
+      - Create partnership ads
+      - Create from new creative
+      - Confirm
+      - Cancel
+      - Open in Ads Manager
+widgets:
+  - Ready to Boost
+  - Created Ads
+  - New Creative Form
+filters:
+  - Ad account
+  - Ad set
+  - Platform
+states:
+  - state: Loading
+    response: Keep the ad setup and ticked content while content loads
+  - state: No content ready to boost
+    response: Explain that no content has the permissions it needs yet
+  - state: Content no longer ready
+    response: Skip the content and show why it's no longer ready to boost
+  - state: Partial batch result
+    response: Show which ads were created and which failed, and offer to retry only the failed ones
+  - state: Missing app permission
+    response: Block creation and identify ads_management or the branded content permission
+  - state: Brand has no Facebook Page
+    response: Explain up front that boosting needs the brand's Facebook Page (its Instagram account has no linked Page) and turn off Create partnership ad
+  - state: Missing asset access
+    response: Explain the missing access to the ad account, Page or Instagram account
+  - state: Waiting for permission
+    response: Show that a new-creative ad was created in a pending delivery state until the creator approves the permission request
+  - state: Creative or ad call timed out
+    response: Warn that the creative or ad may still have been made, name the step that timed out, and ask the user to check Ads Manager before creating it again
+  - state: Error
+    response: Explain why the ad wasn't created and keep the user's choices
+```
