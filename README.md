@@ -158,8 +158,8 @@ without containing credentials.
 ## License and access to developer documentation
 
 - **License.** This catalogue's solutions are licensed under the Creative Commons
-  Attribution-NonCommercial 4.0 International (CC BY-NC 4.0) license. The full license text is at
-  [`LICENSE`](LICENSE) — read it before reusing, adapting or
+  Attribution 4.0 International (CC BY 4.0) license. The full license text is at
+  [`solutions/LICENSE`](solutions/LICENSE) — read it before reusing, adapting or
   redistributing any part of this catalogue.
 - **Developer documentation.** The Meta developer documentation linked from each solution's API
   Specification is available to read: no special access, approval or entitlement is needed to open
