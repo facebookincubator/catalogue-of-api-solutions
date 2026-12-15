@@ -16,7 +16,8 @@ and the solution files that an LLM coding agent can build from.
 
 ### Solutions Explorer
 
-Start with Solutions Explorer to get ideas for your own tools and a feel for how they might work.
+Start with [**Solutions Explorer**](https://facebookincubator.github.io/catalogue-of-api-solutions/) to get
+ideas for your own tools and a feel for how they might work.
 It's an interactive demo of the catalogue's solutions, using fictional sample data. Click through a
 solution to see the screens, metrics and actions it could offer and how someone might use it. Switch
 on **API view** to see which API call powers each metric.
