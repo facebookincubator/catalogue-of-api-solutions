@@ -5,6 +5,16 @@ All notable changes to this project are recorded in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.1.0] - 2026-12-14
+
+### Added
+
+- **Solutions Explorer**, an interactive demo in `solutions/solutions-explorer/` that previews
+  catalogue solutions with fictional sample data. Switch on **API view** to see which API call
+  powers each metric.
+- A GitHub Pages workflow that deploys the static explorer. The explorer uses system fonts and does
+  not load any font files.
+
 ## [2.0.0] - 2026-11-17
 
 Every solution file has been rebuilt, so an AI coding agent can build a mock-up and backend from it
@@ -156,6 +166,7 @@ that match what the Meta developer documentation supports.
 - Gave every solution the same structure: why, what, the API specification and the build steps.
 - Added `CONVENTIONS.md`, a primer on Meta ads and the Marketing API, with a glossary.
 
+[2.1.0]: https://github.com/facebookincubator/catalogue-of-api-solutions/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/facebookincubator/catalogue-of-api-solutions/compare/v1.3.1...v2.0.0
 [1.3.1]: https://github.com/facebookincubator/catalogue-of-api-solutions/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/facebookincubator/catalogue-of-api-solutions/compare/v1.2.1...v1.3.0

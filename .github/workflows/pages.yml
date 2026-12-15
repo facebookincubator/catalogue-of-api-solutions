@@ -1,0 +1,45 @@
+# Copyright (c) Meta Platforms, Inc. and affiliates.
+#
+# Deploy the Solutions Explorer demo (solutions/solutions-explorer/) to GitHub Pages.
+#
+# Setup (one time): in the GitHub repo go to Settings → Pages → Build and
+# deployment → Source → "GitHub Actions".
+
+name: Deploy Solutions Explorer to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths: [solutions/solutions-explorer/**, .github/workflows/pages.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload site artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: solutions/solutions-explorer
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

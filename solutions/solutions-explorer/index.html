@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0668E1">
+<title>Solutions Explorer</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="shell">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main">
+    <div class="topbar">
+      <div class="portfolio-pick">Portfolio
+        <select id="portfolioSel" aria-label="Portfolio">
+          <option>Solutions Explorer: Demo Portfolio</option>
+          <option>Solutions Explorer: EU Sub-portfolio</option>
+          <option>Sandbox — Agency-owned test accounts</option>
+        </select>
+      </div>
+      <span class="env-pill">Demo data</span>
+      <button class="btn btn-ghost btn-sm" id="apiToggle" aria-pressed="false" title="Show the API calls and fields behind each metric">API view: Off</button>
+      <div style="flex:1"></div>
+      <div class="avatar">SE</div>
+    </div>
+    <p class="demo-notice">
+      <strong>Fictional demo data.</strong> The accounts, campaigns and performance figures shown
+      are illustrative and do not represent real advertiser activity or expected results. The
+      explorer is not connected to live accounts, and actions here do not change any campaigns.
+    </p>
+    <div class="content" id="app"></div>
+    <div class="footer">Sample data for illustration. · Copyright © 2026 Meta Platforms, Inc. · <a href="https://opensource.fb.com/legal/privacy/" target="_blank" rel="noreferrer noopener">Privacy</a> · <a href="https://opensource.fb.com/legal/terms/" target="_blank" rel="noreferrer noopener">Terms</a></div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="mock-data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

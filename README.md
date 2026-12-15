@@ -9,7 +9,21 @@ to your organisation's unique selling points, growth areas and business prioriti
 
 ---
 
-## How to use this file (with LLM)
+## How to use this repo
+
+The catalogue has two parts: Solutions Explorer, a visual demo of what the solutions could look like,
+and the solution files that an LLM coding agent can build from.
+
+### Solutions Explorer
+
+Start with Solutions Explorer to get ideas for your own tools and a feel for how they might work.
+It's an interactive demo of the catalogue's solutions, using fictional sample data. Click through a
+solution to see the screens, metrics and actions it could offer and how someone might use it. Switch
+on **API view** to see which API call powers each metric.
+
+The explorer isn't connected to live accounts, and nothing in it changes a campaign.
+
+### Using the solution files with an LLM
 
 This document is structured so it can be loaded into Muse Code, Codex, Claude (or any LLM coding
 agent) to produce **UI mock-ups** and, after review, **MVP code** for any solution below. Suggested
@@ -37,7 +51,7 @@ Tools built from the catalogue append the COAS tag, such as `coas/2.0`, to the v
 the source of the requests. [`AGENTS.md`](AGENTS.md)
 has the full instruction for coding agents, and every solution file has a short line pointing to it.
 
-### YAML specifications
+#### YAML specifications
 
 Every implementation module contains split, machine-readable `solution-spec` YAML blocks. Each
 block defines one field, metric, widget or interface next to its prose explanation. These blocks are
@@ -66,7 +80,7 @@ requires it. Each value is shown as plain text or numbers, never as JSON objects
 Shared requirements live in the solution design; module-specific fields, metrics, widgets and
 interface states live in the module.
 
-### Data and how it's shown
+#### Data and how it's shown
 
 The `solution-spec` blocks in each module come in two groups, and keeping them apart is what lets
 the backend built after the mock-up match it:
@@ -91,7 +105,7 @@ the backend built after the mock-up match it:
 - **Don't add to the mock-up** fields, metrics or states that the module doesn't specify. If the
   developer documentation doesn't support something, the backend won't be able to provide it.
 
-### Build workflow
+#### Build workflow
 
 1. Generate an offline user-interface mock-up from a module, with `CONVENTIONS.md` and, for a
    modular solution, its `SOLUTION-DESIGN.md`. Use made-up sample data.
@@ -101,7 +115,7 @@ the backend built after the mock-up match it:
 4. Create the backend only after that approval, keeping the approved behaviour when replacing the
    sample data with API calls.
 
-### Who does what
+#### Who does what
 | Team | Owns | Catalogue section they drive |
 | --- | --- | --- |
 | **Media** | Defines use-cases by business demand | Strategic Opportunity |
